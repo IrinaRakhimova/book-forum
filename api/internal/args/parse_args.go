@@ -14,7 +14,7 @@ func ParseCLI() bool {
 	}
 
 	// Define CLI flags
-	seed := flag.Bool("seed", false, "Seed database with mock data")
+	seed := flag.Bool("seed", false, "reset database and seed mock data")
 
 	flag.Parse()
 
