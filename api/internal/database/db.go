@@ -9,7 +9,7 @@ import (
 // OpenDB opens a connection to the SQLite database and initializes its schema
 func OpenDB(dbPath string) (*sql.DB, error) {
 	// connect to the SQLite database
-	db, err := sql.Open("sqlite3", dbPath)
+	db, err := sql.Open("sqlite3", dbPath + "?_parseTime=true")
 	if err != nil {
 		return nil, err
 	}
