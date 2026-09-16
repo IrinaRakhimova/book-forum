@@ -21,6 +21,10 @@ type authRepository struct {
 	db *sql.DB
 }
 
+func NewAuthRepository(db *sql.DB) AuthRepository {
+    return &authRepository{db: db}
+}
+
 func (r *authRepository) CreateUser(email, username, passwordHash string) (int64, error) {
 	query := `INSERT INTO users (email, username, password_hash, is_active) VALUES (?, ?, ?, 1)`
 	res, err := r.db.Exec(query, strings.ToLower(email), username, passwordHash)
