@@ -31,7 +31,7 @@ func (r *authRepository) CreateUser(email, username, passwordHash string) (int64
 }
 
 func (r *authRepository) GetUserByEmail(email string) (*models.User, error) {
-	query := "SELECT id, email, username, password_hash, is_active FROM users WHERE email = ?"
+	query := `SELECT id, email, username, password_hash, is_active FROM users WHERE email = ?`
 	row := r.db.QueryRow(query, strings.ToLower(email))
 
 	var user models.User 
@@ -43,3 +43,50 @@ func (r *authRepository) GetUserByEmail(email string) (*models.User, error) {
 	}
 	return &user, nil	
 }
+
+func (r *authRepository) GetUserByUsername(username string) (*models.User, error) {
+	query := `SELECT id, email, username, password_hash, is_active FROM users WHERE username = ?`
+	row := r.db.QueryRow(query, username)
+
+	var user models.User 
+	if err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.IsActive); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &user, nil	
+}
+
+func (r *authRepository) CreateSession(session *models.Session) error {
+	query := `INSERT INTO sessions (id, user_id, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
+	_, err := r.db.Exec(query, session.ID, session.UserID, session.Status, session.ExpiresAt, session.CreatedAt)
+	return  err
+}
+
+func (r *authRepository) GetSessionByID(sessionID string) (*models.Session, error) {
+	query := `SELECT id, user_id, status, expires_at, created_at FROM sessions WHERE id = ? AND status = 1`
+	row := r.db.QueryRow(query, sessionID)
+
+	var session models.Session
+	if err := row.Scan(&session.ID, &session.UserID, &session.Status, &session.ExpiresAt, &session.CreatedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &session, nil
+}
+
+func (r *authRepository) DeleteSession(sessionID string) error {
+	query := `DELETE FROM sessions WHERE id = ?`
+	_, err := r.db.Exec(query, sessionID)
+	return err
+}
+
+func (r *authRepository) DeleteUserSession(userID int64) error {
+	query := `DELETE FROM sessions WHERE user_id = ?`
+	_, err := r.db.Exec(query, userID)
+	return err
+}
+
