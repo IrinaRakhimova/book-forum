@@ -8,19 +8,15 @@ import (
 
 // OpenDB opens a connection to the SQLite database and initializes its schema
 func OpenDB(dbPath string) (*sql.DB, error) {
+	dsn := "file:" + dbPath + "?_foreign_keys=on"
+
 	// connect to the SQLite database
-	db, err := sql.Open("sqlite3", dbPath)
+	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, err
 	}
 
 	if err := db.Ping(); err != nil {
-		db.Close()
-		return nil, err
-	}
-
-	// Enable foreign key constraints so ON DELETE CASCADE works in SQLite
-	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
 		db.Close()
 		return nil, err
 	}
