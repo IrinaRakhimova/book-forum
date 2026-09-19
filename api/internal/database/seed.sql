@@ -46,9 +46,7 @@ INSERT OR IGNORE INTO posts (
     title,
     content,
     created_at,
-    updated_at,
-    like_count,
-    dislike_count
+    updated_at
 ) VALUES
     (
         1,
@@ -56,9 +54,7 @@ INSERT OR IGNORE INTO posts (
         'How to structure a Go web project?',
         'I am building a forum in Go and I am not sure how to organize handlers, models, repositories and templates. What project structure would you recommend?',
         '2026-09-01 12:00:00',
-        NULL,
-        3,
-        0
+        NULL
     ),
     (
         2,
@@ -66,9 +62,7 @@ INSERT OR IGNORE INTO posts (
         'SQLite foreign keys are not working',
         'I added FOREIGN KEY constraints, but deleting a user does not delete related posts. Do I need to enable something in SQLite?',
         '2026-09-01 13:20:00',
-        NULL,
-        2,
-        1
+        NULL
     ),
     (
         3,
@@ -76,9 +70,7 @@ INSERT OR IGNORE INTO posts (
         'Should I use JavaScript for likes?',
         'My project is mostly written in Go with server-side templates. Is it okay if likes reload the page, or should I use JavaScript and fetch?',
         '2026-09-02 09:45:00',
-        NULL,
-        4,
-        0
+        NULL
     ),
     (
         4,
@@ -86,9 +78,7 @@ INSERT OR IGNORE INTO posts (
         'Dockerfile for Go and SQLite forum',
         'I want to dockerize my Go forum project. What should a simple Dockerfile look like for this kind of app?',
         '2026-09-02 15:10:00',
-        NULL,
-        1,
-        0
+        NULL
     ),
     (
         5,
@@ -96,9 +86,7 @@ INSERT OR IGNORE INTO posts (
         'Best way to validate registration form',
         'I need to validate email, username and password during registration. Should validation happen only on frontend or also on backend?',
         '2026-09-03 10:30:00',
-        '2026-09-03 11:00:00',
-        5,
-        0
+        '2026-09-03 11:00:00'
     ),
     (
         6,
@@ -106,9 +94,7 @@ INSERT OR IGNORE INTO posts (
         'Difference between handlers and services',
         'I often see handlers, services and repositories in Go projects. What logic should be placed in each layer?',
         '2026-09-04 17:25:00',
-        NULL,
-        2,
-        2
+        NULL
     );
 
 -- =========================
