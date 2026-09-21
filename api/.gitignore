@@ -1,2 +1,9 @@
+# Postman local workspace files
+.postman/
+postman/**
+!postman/specs/
+!postman/specs/ForumDatabaseAPI/
+!postman/specs/ForumDatabaseAPI/ForumDatabaseAPI.json
+
 # Local database
 *.db
