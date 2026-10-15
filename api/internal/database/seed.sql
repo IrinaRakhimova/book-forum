@@ -6,12 +6,12 @@ PRAGMA foreign_keys = ON;
 -- USERS
 -- =========================
 
-INSERT OR IGNORE INTO users (id, email, username, password_hash, is_active) VALUES
-    (1, 'alice@example.com', 'alice', '$2a$10$mockhashalice1234567890', 1),
-    (2, 'bob@example.com', 'bob', '$2a$10$mockhashbob123456789012', 1),
-    (3, 'charlie@example.com', 'charlie', '$2a$10$mockhashcharlie12345678', 1),
-    (4, 'diana@example.com', 'diana', '$2a$10$mockhashdiana1234567890', 1),
-    (5, 'inactive@example.com', 'inactive_user', '$2a$10$mockhashinactive123456', 0);
+INSERT OR IGNORE INTO users (id, email, username, password_hash, avatar_filename, is_active) VALUES
+    (1, 'alice@example.com', 'alice', '$2a$10$mockhashalice1234567890', NULL, 1),
+    (2, 'bob@example.com', 'bob', '$2a$10$mockhashbob123456789012', NULL, 1),
+    (3, 'charlie@example.com', 'charlie', '$2a$10$mockhashcharlie12345678', NULL, 1),
+    (4, 'diana@example.com', 'diana', '$2a$10$mockhashdiana1234567890', NULL, 1),
+    (5, 'inactive@example.com', 'inactive_user', '$2a$10$mockhashinactive123456', NULL, 0);
 
 -- =========================
 -- SESSIONS
