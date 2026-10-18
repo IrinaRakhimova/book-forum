@@ -6,12 +6,12 @@ PRAGMA foreign_keys = ON;
 -- USERS
 -- =========================
 
-INSERT OR IGNORE INTO users (id, email, username, password_hash, is_active) VALUES
-    (1, 'alice@example.com', 'alice', '$2a$10$mockhashalice1234567890', 1),
-    (2, 'bob@example.com', 'bob', '$2a$10$mockhashbob123456789012', 1),
-    (3, 'charlie@example.com', 'charlie', '$2a$10$mockhashcharlie12345678', 1),
-    (4, 'diana@example.com', 'diana', '$2a$10$mockhashdiana1234567890', 1),
-    (5, 'inactive@example.com', 'inactive_user', '$2a$10$mockhashinactive123456', 0);
+INSERT OR IGNORE INTO users (id, email, username, password_hash, avatar_filename, is_active) VALUES
+    (1, 'alice@example.com', 'alice', '$2a$10$mockhashalice1234567890', NULL, 1),
+    (2, 'bob@example.com', 'bob', '$2a$10$mockhashbob123456789012', NULL, 1),
+    (3, 'charlie@example.com', 'charlie', '$2a$10$mockhashcharlie12345678', NULL, 1),
+    (4, 'diana@example.com', 'diana', '$2a$10$mockhashdiana1234567890', NULL, 1),
+    (5, 'inactive@example.com', 'inactive_user', '$2a$10$mockhashinactive123456', NULL, 0);
 
 -- =========================
 -- SESSIONS
@@ -45,15 +45,19 @@ INSERT OR IGNORE INTO posts (
     user_id,
     title,
     content,
+    is_deleted,
     created_at,
-    updated_at
+    updated_at,
+    deleted_at
 ) VALUES
     (
         1,
         1,
         'How to structure a Go web project?',
-        'I am building a forum in Go and I am not sure how to organize handlers, models, repositories and templates. What project structure would you recommend?',
+        'Example discussion about organizing handlers, models, repositories, templates, and static files in a Go web application.',
+        0,
         '2026-09-01 12:00:00',
+        NULL,
         NULL
     ),
     (
@@ -61,7 +65,9 @@ INSERT OR IGNORE INTO posts (
         2,
         'SQLite foreign keys are not working',
         'I added FOREIGN KEY constraints, but deleting a user does not delete related posts. Do I need to enable something in SQLite?',
+        0,
         '2026-09-01 13:20:00',
+        NULL,
         NULL
     ),
     (
@@ -69,7 +75,9 @@ INSERT OR IGNORE INTO posts (
         3,
         'Should I use JavaScript for likes?',
         'My project is mostly written in Go with server-side templates. Is it okay if likes reload the page, or should I use JavaScript and fetch?',
+        0,
         '2026-09-02 09:45:00',
+        NULL,
         NULL
     ),
     (
@@ -77,7 +85,9 @@ INSERT OR IGNORE INTO posts (
         1,
         'Dockerfile for Go and SQLite forum',
         'I want to dockerize my Go forum project. What should a simple Dockerfile look like for this kind of app?',
+        0,
         '2026-09-02 15:10:00',
+        NULL,
         NULL
     ),
     (
@@ -85,15 +95,19 @@ INSERT OR IGNORE INTO posts (
         4,
         'Best way to validate registration form',
         'I need to validate email, username and password during registration. Should validation happen only on frontend or also on backend?',
+        0,
         '2026-09-03 10:30:00',
-        '2026-09-03 11:00:00'
+        '2026-09-03 11:00:00',
+        NULL
     ),
     (
         6,
         2,
         'Difference between handlers and services',
         'I often see handlers, services and repositories in Go projects. What logic should be placed in each layer?',
+        0,
         '2026-09-04 17:25:00',
+        NULL,
         NULL
     );
 
