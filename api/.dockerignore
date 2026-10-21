@@ -1,0 +1,13 @@
+*.db
+*.db-*
+
+uploads/
+api/uploads/
+
+.git
+*.log
+
+.env
+.env.*
+
+internal/docs/
