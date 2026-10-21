@@ -27,8 +27,13 @@ func New(cfg config.Config) (*App, error) {
 	postService := service.NewPostService(postRepo)
 	postHandler := handlers.NewPostHandler(postService)
 
+	authRepo := repository.NewAuthRepository(db)
+	authService := service.NewAuthService(authRepo)
+	authHandler := handlers.NewAuthHandler(authService)
+
 	router := routes.NewRouter(routes.Handlers{
 		Post: postHandler,
+		Auth: authHandler,
 	})
 
 	return &App{
