@@ -32,3 +32,23 @@ func (r *ProfileRepository) GetProfileByUserID(ctx context.Context, userID int64
 	return &profile, nil
 
 }
+
+func (r *ProfileRepository) UpdateAvatarFilename(ctx context.Context, userID int64, filename string) error {
+	query := `UPDATE users SET avatar_filename = ? WHERE id = ?`
+
+	result, err := r.db.ExecContext(ctx, query, filename, userID)
+	if err != nil {
+		return err
+	}
+
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if count == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}

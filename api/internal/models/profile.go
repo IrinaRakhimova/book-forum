@@ -11,3 +11,7 @@ type Profile struct {
 	Username string `json:"username"`
 	AvatarURL *string `json:"avatar_url"`
 }
+
+type AvatarResponse struct {
+	AvatarURL string `json:"avatar_url"`
+}

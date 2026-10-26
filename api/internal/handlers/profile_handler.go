@@ -13,5 +13,3 @@ func NewProfileHandler(profileService *service.ProfileService, authService servi
 		authService: authService,
 	}
 }
-
-func(h *ProfileHandler) 
