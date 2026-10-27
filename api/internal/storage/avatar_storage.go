@@ -26,7 +26,7 @@ func NewAvararStorage(directory string) (*AvatarStorage, error) {
 	return &AvatarStorage{directory: directory}, nil
 }
 
-func ValidateAvatarFilename(filename string) bool {
+func validateAvatarFilename(filename string) bool {
 	if !strings.HasSuffix(filename, ".png") {
 		return false
 	}
@@ -62,4 +62,29 @@ func(s *AvatarStorage) SavePNG(img image.Image) (string, error){
 	}
 
 	return filename, nil
+}
+
+func (s *AvatarStorage) Open(filename string) (*os.File, error){
+	if !validateAvatarFilename(filename) {
+		return nil, ErrInvalidAvatarFilename
+	}
+
+	return os.Open(filepath.Join(s.directory, filename))
+}
+
+func (s *AvatarStorage) Delete(filename string) error {
+	if filename == "" {
+		return nil
+	}
+
+	if !validateAvatarFilename(filename) {
+		return ErrInvalidAvatarFilename
+	}
+
+	err := os.Remove(filepath.Join(s.directory, filename))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	return err
 }
