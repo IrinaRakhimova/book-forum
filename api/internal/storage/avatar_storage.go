@@ -18,7 +18,7 @@ type AvatarStorage struct {
 	directory string
 }
 
-func NewAvararStorage(directory string) (*AvatarStorage, error) {
+func NewAvatarStorage(directory string) (*AvatarStorage, error) {
 	if err := os.MkdirAll(directory, 0755); err != nil {
 		return nil, fmt.Errorf("create avatar directory: %w", err)
 	}

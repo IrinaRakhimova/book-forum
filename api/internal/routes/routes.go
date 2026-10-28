@@ -8,6 +8,7 @@ import (
 type Handlers struct {
 	Post *handlers.PostHandler
 	Auth *handlers.AuthHandler
+	Profile *handlers.ProfileHandler
 }
 
 func NewRouter(h Handlers) *http.ServeMux {
@@ -15,6 +16,13 @@ func NewRouter(h Handlers) *http.ServeMux {
 
 	RegisterPostRoutes(mux, h.Post)
 	RegisterAuthRoutes(mux, h.Auth)
+
+	mux.HandleFunc("GET /api/me", h.Profile.GetMe)
+
+	csrfProtection := http.NewCrossOriginProtection()
+
+	mux.Handle("POST /api/me/avatar", csrfProtection.Handler(http.HandlerFunc(h.Profile.UploadAvatar)))
+	mux.HandleFunc("GET /avatars/{filename}", h.Profile.GetAvatar)
 
 
 	return mux

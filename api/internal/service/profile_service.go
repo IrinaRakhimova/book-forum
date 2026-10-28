@@ -12,6 +12,7 @@ import (
 	"sync"
 	"fmt"
 	"log"
+	"os"
 )
 
 const (
@@ -26,6 +27,7 @@ var (
 	ErrAvatarInvalid   = errors.New("invalid image")
 	ErrAvatarFormat    = errors.New("avatar must be a JPEG or PNG image")
 	ErrAvatarDimensions = errors.New("avatar dimensions must not exceed 2048 by 2048 pixels")
+	ErrAvatarNotFound = errors.New("avatar not found")
 )
 
 type ProfileService struct {
@@ -141,6 +143,35 @@ func (s *ProfileService) ReplaceAvatar  (ctx context.Context, userID int64, data
 		if cleanupErr := s.avatars.Delete(filename); cleanupErr != nil {
 			log.Printf("remove new avatar after update failure: %v", cleanupErr)
 		}
+
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrProfileNotFound
+		}
+
+		return nil, fmt.Errorf("update avatar filename: %w", err)
 	}
+
+	if currentProfile.AvatarFilename != "" {
+		if err := s.avatars.Delete(currentProfile.Username); err != nil {
+			log.Printf("remove previous avatar: %v", err)
+		}
+	}
+
+	return &models.AvatarResponse{
+		AvatarURL: avatarURL(filename),
+	}, nil
+}
+
+func (s *ProfileService) OpenAvatar(filename string) (*os.File, error) {
+	file, err := s.avatars.Open(filename)
+	
+	if err != nil {
+		if errors.Is(err, storage.ErrInvalidAvatarFilename) || errors.Is(err, os.ErrNotExist) {
+			return nil, ErrAvatarNotFound
+		}
+		return nil, err
+	}
+
+	return file, nil
 }
 

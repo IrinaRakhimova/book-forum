@@ -8,6 +8,7 @@ import (
 	"forum/internal/repository"
 	"forum/internal/routes"
 	"forum/internal/service"
+	"forum/internal/storage"
 	"net/http"
 )
 
@@ -23,6 +24,12 @@ func New(cfg config.Config) (*App, error) {
 		return nil, err
 	}
 
+	avatarStorage, err := storage.NewAvatarStorage(cfg.AvatarDir)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+
 	postRepo := repository.NewPostRepository(db)
 	postService := service.NewPostService(postRepo)
 	postHandler := handlers.NewPostHandler(postService)
@@ -31,9 +38,14 @@ func New(cfg config.Config) (*App, error) {
 	authService := service.NewAuthService(authRepo)
 	authHandler := handlers.NewAuthHandler(authService)
 
+	profileRepo := repository.NewProfileRepository(db)
+	profileService := service.NewProfileService(profileRepo, avatarStorage)
+	profileHandler := handlers.NewProfileHandler(profileService, authService)
+
 	router := routes.NewRouter(routes.Handlers{
 		Post: postHandler,
 		Auth: authHandler,
+		Profile: profileHandler,
 	})
 
 	return &App{
