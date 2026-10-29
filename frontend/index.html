@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Literary Lions — Book Club Forum</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN & Palette Config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            apricot: '#E1B07E',
+            peach: '#E5BE9E',
+            stone: '#CBC0AD',
+            sage: '#86A397',
+            plum: '#361D2E',
+            card: '#E2E4E0'
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            editorial: ['"Newsreader"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-peach text-plum font-sans min-h-screen">
+  <header class="border-b border-plum/15 px-6 py-5">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <a href="/" class="font-serif text-2xl">LITERARY LIONS</a>
+      <div id="headerActions" class="flex items-center gap-3"></div>
+    </div>
+  </header>
+  <main class="max-w-6xl mx-auto p-6 space-y-6">
+    <p id="sessionStatus" role="status" class="text-sm"></p>
+    <section id="profilePanel" hidden class="bg-card rounded-xl p-6 border border-plum/10 space-y-4">
+      <h2 class="font-serif text-2xl">My profile</h2>
+      <div class="flex items-center gap-4">
+        <img id="profileAvatar" hidden alt="Your avatar" class="w-16 h-16 rounded-full object-cover" />
+        <span id="profileUsername" class="font-semibold"></span>
+      </div>
+      <form id="avatarForm" class="space-y-3">
+        <label for="avatarFile" class="block text-sm">Profile picture (JPEG or PNG, up to 2 MiB and 2048 × 2048 pixels)</label>
+        <input id="avatarFile" type="file" accept="image/jpeg,image/png" required class="block text-sm" />
+        <button class="bg-plum text-peach rounded-lg px-4 py-2">Upload picture</button>
+      </form>
+      <p id="avatarStatus" role="status" class="text-sm"></p>
+    </section>
+    <section class="space-y-5" aria-labelledby="feedHeading">
+      <div class="flex flex-wrap justify-between items-center gap-4">
+        <h1 id="feedHeading" class="font-serif text-3xl">Recent discussions</h1>
+        <form id="categoryForm" class="flex flex-wrap items-center gap-2">
+          <label for="categoryId" class="text-sm">Category ID</label>
+          <input id="categoryId" type="number" min="1" step="1" placeholder="All" class="bg-card rounded-lg px-3 py-2 w-28" />
+          <button class="bg-plum text-peach rounded-lg px-4 py-2">Filter</button>
+          <button id="clearCategory" type="button" class="underline text-sm">Clear</button>
+        </form>
+      </div>
+      <p class="text-sm text-plum/70">Filter by a numeric category ID. Category names are not available from the server.</p>
+      <p id="feedStatus" role="status"></p>
+      <button id="retryPosts" type="button" hidden class="underline">Retry loading discussions</button>
+      <div id="feedContainer" class="space-y-4"></div>
+      <nav aria-label="Discussion pages" class="flex items-center gap-4">
+        <button id="previousPage" class="bg-card rounded-lg px-4 py-2 disabled:opacity-40">Previous</button>
+        <span id="pageStatus" aria-live="polite"></span>
+        <button id="nextPage" class="bg-card rounded-lg px-4 py-2 disabled:opacity-40">Next</button>
+      </nav>
+    </section>
+  </main>
+  <dialog id="authModal" class="bg-peach text-plum rounded-2xl p-6 w-full max-w-md backdrop:bg-black/50">
+    <div class="flex items-center justify-between mb-5">
+      <h2 id="authTitle" class="font-serif text-2xl"></h2>
+      <button id="closeAuth" type="button" aria-label="Close">✕</button>
+    </div>
+    <form id="authForm" class="space-y-4">
+      <label id="usernameGroup" class="block text-sm">Username
+        <input id="authUsername" autocomplete="username" class="block w-full bg-card rounded-lg p-2 mt-1" />
+      </label>
+      <label class="block text-sm">Email
+        <input id="authEmail" type="email" autocomplete="email" required class="block w-full bg-card rounded-lg p-2 mt-1" />
+      </label>
+      <label class="block text-sm">Password
+        <input id="authPassword" type="password" required class="block w-full bg-card rounded-lg p-2 mt-1" />
+      </label>
+      <p id="authStatus" role="status" class="text-sm"></p>
+      <button id="authSubmit" class="bg-plum text-peach rounded-lg px-4 py-2 w-full"></button>
+    </form>
+    <button id="switchAuth" class="underline text-sm mt-4"></button>
+  </dialog>
+  <script src="app.js" defer></script>
+</body>
+</html>

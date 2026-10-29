@@ -6,8 +6,9 @@ import (
 )
 
 type Handlers struct {
-	Post *handlers.PostHandler
-	Auth *handlers.AuthHandler
+	Post    *handlers.PostHandler
+	Auth    *handlers.AuthHandler
+	Profile *handlers.ProfileHandler
 }
 
 func NewRouter(h Handlers) *http.ServeMux {
@@ -16,6 +17,22 @@ func NewRouter(h Handlers) *http.ServeMux {
 	RegisterPostRoutes(mux, h.Post)
 	RegisterAuthRoutes(mux, h.Auth)
 
+	mux.HandleFunc("GET /api/me", h.Profile.GetMe)
+
+	csrfProtection := http.NewCrossOriginProtection()
+
+	mux.Handle("POST /api/me/avatar", csrfProtection.Handler(http.HandlerFunc(h.Profile.UploadAvatar)))
+	mux.HandleFunc("GET /avatars/{filename}", h.Profile.GetAvatar)
+
+	// Serve only the public frontend assets, alongside the existing API.
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "../frontend/index.html")
+	})
+	for _, filename := range []string{"app.js", "styles.css"} {
+		mux.HandleFunc("GET /"+filename, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFile(w, r, "../frontend/"+filename)
+		})
+	}
 
 	return mux
 }
