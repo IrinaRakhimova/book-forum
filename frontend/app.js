@@ -7,11 +7,16 @@ let category = '';
 let totalPages = 0;
 let feedRequest = 0;
 let currentView = 'discussions';
+let selectedPost = null;
+let detailRequest = 0;
+let editingPostID = null;
 
 function showView(view) {
-  currentView = view === 'profile' && currentUser ? 'profile' : 'discussions';
+  currentView = view === 'discussion' ? 'discussion' : view === 'profile' && currentUser ? 'profile' : 'discussions';
+  if (currentView !== 'discussion') detailRequest++;
   $('forumView').hidden = currentView !== 'discussions';
   $('profile').hidden = currentView !== 'profile';
+  $('discussion').hidden = currentView !== 'discussion';
   document.title = currentView === 'profile' ? 'Your profile — Literary Lions' : 'Literary Lions — Forum';
 }
 
@@ -44,6 +49,7 @@ function action(text, handler) {
 function renderAccount() {
   $('account').replaceChildren();
   showView(currentView);
+  if (selectedPost && currentView === 'discussion') renderDiscussion();
   if (currentUser) {
     $('username').textContent = currentUser.username;
     $('avatar').hidden = !currentUser.avatar_url;
@@ -83,7 +89,7 @@ async function loadFeed() {
       card.append(tags, element('h2', post.title), element('p', post.content, 'content'));
       const counts = element('div', undefined, 'counts');
       counts.append(element('span', `${post.like_count} likes`), element('span', `${post.dislike_count} dislikes`), element('span', `${post.comment_count} comments`));
-      card.append(counts);
+      card.append(counts, action('Read discussion', () => openDiscussion(post.id)));
       $('feed').append(card);
     }
     if (!data.items?.length) $('feed').textContent = 'No discussions found.';
@@ -179,6 +185,104 @@ $('reset').onclick = () => { $('category').value = category = ''; page = 0; load
 $('refresh').onclick = loadFeed;
 $('previous').onclick = () => { if (page > 0) { page--; loadFeed(); } };
 $('next').onclick = () => { if (page + 1 < totalPages) { page++; loadFeed(); } };
+$('newPost').onclick = () => openPostEditor();
+$('backFromDiscussion').onclick = () => showView('discussions');
+$('closePost').onclick = $('cancelPost').onclick = () => $('postDialog').close();
+$('postDialog').addEventListener('cancel', event => {
+  if ($('savePost').disabled) event.preventDefault();
+});
+
+async function openDiscussion(id) {
+  showView('discussion');
+  selectedPost = null;
+  const sequence = ++detailRequest;
+  $('discussionContent').textContent = 'Loading discussion…';
+  try {
+    const post = await (await request(`/api/posts/${id}`)).json();
+    if (sequence !== detailRequest) return;
+    selectedPost = post;
+    document.title = `${post.title} — Literary Lions`;
+    renderDiscussion();
+  } catch (error) {
+    if (sequence === detailRequest) $('discussionContent').textContent = `Could not load discussion: ${error.message}`;
+  }
+}
+
+function renderDiscussion() {
+  const post = selectedPost;
+  const card = element('article', undefined, 'card');
+  card.append(element('p', `User #${post.user_id} · ${post.created_at}`, 'meta'), element('h1', post.title));
+  if (post.updated_at) card.append(element('p', `Updated ${post.updated_at}`, 'meta'));
+  const tags = element('div', undefined, 'categories');
+  for (const category of post.categories || []) {
+    const button = action(`${category.name} (#${category.id})`, () => {
+      $('category').value = category.id;
+      $('filterForm').requestSubmit();
+      showView('discussions');
+    });
+    button.className = 'secondary';
+    tags.append(button);
+  }
+  card.append(tags, element('p', post.content, 'content'));
+  if (currentUser?.id === post.user_id && !post.is_deleted) card.append(action('Edit discussion', () => openPostEditor(post)));
+  const comments = element('section', undefined, 'card');
+  comments.append(element('h2', `Comments (${post.comments?.length || 0})`));
+  for (const comment of post.comments || []) {
+    const entry = element('article', undefined, 'comment');
+    entry.append(element('p', `User #${comment.user_id} · ${comment.created_at}`, 'meta'), element('p', comment.content, 'content'));
+    comments.append(entry);
+  }
+  if (!post.comments?.length) comments.append(element('p', 'No comments yet.', 'muted'));
+  $('discussionContent').replaceChildren(card, comments);
+}
+
+function openPostEditor(post = null) {
+  if (!currentUser) { openAuth('login'); return; }
+  editingPostID = post?.id ?? null;
+  $('postForm').reset();
+  $('postFormTitle').textContent = post ? 'Edit discussion' : 'Start a discussion';
+  $('savePost').textContent = post ? 'Save changes' : 'Publish discussion';
+  $('postTitle').value = post?.title || '';
+  $('postContent').value = post?.content || '';
+  $('postCategories').value = (post?.categories || []).map(category => category.id).join(', ');
+  $('postError').textContent = '';
+  $('postDialog').showModal();
+  $('postTitle').focus();
+}
+
+$('postForm').onsubmit = async event => {
+  event.preventDefault();
+  $('postError').textContent = '';
+  const values = $('postCategories').value.split(',').map(value => value.trim());
+  const ids = values.map(Number);
+  if (values.some(value => !/^[0-9]+$/.test(value)) || ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) {
+    $('postError').textContent = 'Enter unique, positive category IDs separated by commas.';
+    return;
+  }
+  const payload = { title: $('postTitle').value.trim(), content: $('postContent').value.trim(), category_ids: ids };
+  if (payload.title.length < 2 || payload.content.length < 2) {
+    $('postError').textContent = 'Title and discussion must each contain at least two characters.';
+    return;
+  }
+  $('savePost').disabled = true;
+  $('closePost').disabled = $('cancelPost').disabled = true;
+  try {
+    // Recheck the session before every write, including after a long editing session.
+    await loadProfile();
+    if (!currentUser) throw new Error('Please sign in before saving your discussion.');
+    if (editingPostID && selectedPost?.user_id !== currentUser.id) throw new Error('You can only edit your own discussions.');
+    if (!editingPostID) payload.user_id = currentUser.id;
+    const saved = await (await request(editingPostID ? `/api/posts/${editingPostID}` : '/api/posts', {
+      method: editingPostID ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    })).json();
+    $('postDialog').close();
+    $('notice').textContent = editingPostID ? 'Discussion updated.' : 'Discussion published.';
+    loadFeed();
+    await openDiscussion(saved.id);
+  } catch (error) { $('postError').textContent = error.message; }
+  finally { $('savePost').disabled = $('closePost').disabled = $('cancelPost').disabled = false; }
+};
 renderAccount();
 loadProfile().catch(error => { $('notice').textContent = `Could not check your session: ${error.message}`; });
 loadFeed();

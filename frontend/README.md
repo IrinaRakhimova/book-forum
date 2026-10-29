@@ -9,6 +9,9 @@ The UI supports the backend's existing routes:
 
 - Paginated discussions: `GET /api/posts?page=0&size=10`
 - Category filtering: `GET /api/posts?category=ID` (category IDs are displayed on posts)
+- Discussion details, category names, and existing comments: `GET /api/posts/{id}`
+- Create discussions when signed in: JSON `POST /api/posts`
+- Edit your own discussions: JSON `PATCH /api/posts/{id}`
 - Registration and login: URL-encoded `POST /register` and `POST /login`
 - Logout: `POST /logout`
 - Current profile: `GET /api/me`
@@ -17,12 +20,19 @@ The UI supports the backend's existing routes:
 Registration returns to sign-in; login restores the profile using the session
 cookie. Errors are shown without simulated success or local demo data.
 
-The backend exposes category IDs rather than category names or a category list,
-and author IDs rather than author profiles. These IDs are displayed as supplied.
-Likes, dislikes, and comment counts are read-only. Post creation, voting,
-comment threads/replies, other members' profiles, liked/owned post filters,
+The discussion list exposes category IDs; discussion details provide category
+names and buttons for filtering. The editor accepts existing category IDs because
+there is no category-list endpoint. Author IDs are displayed as supplied.
+Likes, dislikes, and comments are read-only. Voting,
+comment submission/replies, other members' profiles, liked/owned post filters,
 AI features, notes, book shelves, biographies, and profile editing beyond avatar
 uploads have been removed because they have no backend routes.
+
+Use **Start a discussion** to publish a title, body, and categories. Use **Read
+discussion** to view comments and **Edit discussion** on your own posts to update
+the title, body, or categories. Failed saves keep your draft in the editor.
+The UI checks the session before saving and shows editing controls only to the
+author; the API still needs server-side authentication and ownership enforcement.
 
 The discussion list and your profile are separate views. After signing in, use
 **Your profile** to open your username and avatar settings. **Back to discussions**,

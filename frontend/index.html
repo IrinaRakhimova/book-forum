@@ -22,11 +22,27 @@
       <p class="muted">Use a category ID shown on a discussion to browse related posts.</p>
     </aside>
     <main>
-      <div class="feed-heading"><div><p class="eyebrow">THE COMMON ROOM</p><h1>All discussions</h1></div><button id="refresh" class="secondary">Refresh</button></div>
+      <div class="feed-heading"><div><p class="eyebrow">THE COMMON ROOM</p><h1>All discussions</h1></div><div class="actions"><button id="newPost" type="button">Start a discussion</button><button id="refresh" class="secondary">Refresh</button></div></div>
       <div id="feed" aria-live="polite"></div>
       <nav class="pagination" aria-label="Discussion pages"><button id="previous">Previous</button><span id="pageInfo"></span><button id="next">Next</button></nav>
     </main>
   </div>
+  <main id="discussion" hidden class="profile-view">
+    <button id="backFromDiscussion" type="button" class="secondary">← Back to discussions</button>
+    <div id="discussionContent" aria-live="polite"></div>
+  </main>
+  <dialog id="postDialog" class="post-dialog">
+    <form id="postForm">
+      <div class="feed-heading"><h2 id="postFormTitle">Start a discussion</h2><button id="closePost" type="button" class="secondary" aria-label="Close editor">×</button></div>
+      <label for="postTitle">Title</label><input id="postTitle" minlength="2" maxlength="100" required>
+      <label for="postContent">Discussion</label><textarea id="postContent" rows="9" minlength="2" maxlength="5000" required></textarea>
+      <label for="postCategories">Category IDs</label><input id="postCategories" placeholder="For example: 1, 2" required aria-describedby="postCategoryHelp">
+      <p id="postCategoryHelp" class="muted">Enter existing category IDs, separated by commas. You can find IDs on discussions.</p>
+      <p id="postError" role="alert"></p>
+      <button id="savePost" type="submit">Publish discussion</button>
+      <button id="cancelPost" type="button" class="secondary">Cancel</button>
+    </form>
+  </dialog>
       <main id="profile" hidden class="profile-view card">
         <button id="backToDiscussions" type="button" class="secondary">← Back to discussions</button>
         <h1>Your profile</h1>
