@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Literary Lions — Forum</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><a id="homeLink" class="brand" href="#discussions">▥ <span>LITERARY<br>LIONS</span></a><nav id="account" aria-label="Account"></nav></header>
+  <p id="notice" class="notice" role="status" aria-live="polite"></p>
+  <div id="forumView" class="layout">
+    <aside>
+      <h2>Discussions</h2>
+      <form id="filterForm">
+        <label for="category">Category ID</label>
+        <input id="category" type="number" min="1" step="1" placeholder="All categories">
+        <button type="submit">Filter discussions</button>
+        <button id="reset" type="button" class="secondary">All discussions</button>
+      </form>
+      <p class="muted">Use a category ID shown on a discussion to browse related posts.</p>
+    </aside>
+    <main>
+      <div class="feed-heading"><div><p class="eyebrow">THE COMMON ROOM</p><h1>All discussions</h1></div><button id="refresh" class="secondary">Refresh</button></div>
+      <div id="feed" aria-live="polite"></div>
+      <nav class="pagination" aria-label="Discussion pages"><button id="previous">Previous</button><span id="pageInfo"></span><button id="next">Next</button></nav>
+    </main>
+  </div>
+      <main id="profile" hidden class="profile-view card">
+        <button id="backToDiscussions" type="button" class="secondary">← Back to discussions</button>
+        <h1>Your profile</h1>
+        <div class="profile-heading"><img id="avatar" alt="Your avatar" hidden><h2 id="username"></h2></div>
+        <form id="avatarForm">
+          <label for="avatarFile">Update avatar</label>
+          <p class="muted" id="avatarHelp">JPEG or PNG, up to 2 MiB and 2048 × 2048 pixels.</p>
+          <input id="avatarFile" type="file" accept="image/png,image/jpeg" required aria-describedby="avatarHelp">
+          <button type="submit">Upload avatar</button>
+        </form>
+        <p id="avatarStatus" role="status"></p>
+      </main>
+  <dialog id="authDialog">
+    <form id="authForm">
+      <div class="feed-heading"><h2 id="authTitle">Sign in</h2><button id="closeAuth" type="button" class="secondary" aria-label="Close">×</button></div>
+      <p id="authMessage" role="status"></p>
+      <div id="usernameGroup" hidden><label for="authUsername">Username</label><input id="authUsername" name="username" autocomplete="username"></div>
+      <label for="authEmail">Email</label><input id="authEmail" name="email" type="email" autocomplete="email" required>
+      <label for="authPassword">Password</label><input id="authPassword" name="password" type="password" autocomplete="current-password" required>
+      <p id="authError" role="alert"></p>
+      <button id="authSubmit" type="submit">Sign in</button>
+      <button id="switchAuth" type="button" class="secondary">Create an account</button>
+    </form>
+  </dialog>
+</body>
+</html>
