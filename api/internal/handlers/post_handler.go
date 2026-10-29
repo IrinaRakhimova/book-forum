@@ -2,6 +2,10 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"forum/internal/errs"
 	"forum/internal/models"
 	"forum/internal/service"
 	"net/http"
@@ -22,9 +26,42 @@ func NewPostHandler(service *service.PostService) *PostHandler {
 
 	return &PostHandler{
 		service: service,
-		// validator: v,
-		validator: validator.New(),
+		validator: v,
 	}
+}
+
+func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
+	var req models.CreatePostRequest
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if len(req.CategoryIDs) == 0 {
+		writeError(w, http.StatusBadRequest, "at least one category is required")
+		return
+	}
+
+	if err := h.validator.Struct(req); err != nil {
+		writeError(w, http.StatusBadRequest, formatValidationError(err))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	createdPost, err := h.service.Create(ctx, req)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to create post"), err))
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, createdPost)
 }
 
 func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
@@ -44,26 +81,26 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 
 	if len(categoryIDsStr) > 0 {
 		// Retrieve posts filtered by categories
-		var categoryIDs []string
+		var categoryIDs []int64
 
 		for _, v := range categoryIDsStr {
-			_, ok := parseID(w, v, "invalid category id")
+			id, ok := parseID(w, v, "invalid category id")
 			if !ok {
 				return
 			}
 
-			categoryIDs = append(categoryIDs, v)
+			categoryIDs = append(categoryIDs, id)
 		}
 
 		posts, pagination, err = h.service.GetByCategoryIDs(ctx, categoryIDs, page, size)
 		if err != nil {
-			handleError(w, err, "failed to get movies")
+			handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get posts"), err))
 			return
 		}
 	} else {
 		posts, pagination, err = h.service.GetAll(ctx, page, size)
 		if err != nil {
-			handleError(w, err, "failed to get posts")
+			handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get posts"), err))
 			return
 		}
 	}
@@ -76,3 +113,64 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
+func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	post, err := h.service.GetByID(ctx, id)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get post"), err))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, post)
+}
+
+func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
+		return
+	}
+
+	var req models.UpdatePostRequest
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&req)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", errs.ErrInvalidRequestBody, err))
+		return
+	}
+
+	if req.Title == nil && req.Content == nil && req.CategoryIDs == nil {
+		writeError(w, http.StatusBadRequest, "no fields provided for update")
+		return
+	}
+
+	if req.CategoryIDs != nil && len(*req.CategoryIDs) == 0 {
+		writeError(w, http.StatusBadRequest, "at least one category is required")
+		return
+	}
+
+	if err := h.validator.Struct(req); err != nil {
+		writeError(w, http.StatusBadRequest, formatValidationError(err))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	updatedPost, err := h.service.Update(ctx, req, id)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to update post"), err))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, updatedPost)
+}

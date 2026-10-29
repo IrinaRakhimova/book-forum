@@ -33,6 +33,20 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler) {
 		switch r.Method {
 		case http.MethodGet:
 			postHandler.GetAll(w, r)
+		case http.MethodPost:
+			postHandler.Create(w, r)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/posts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			postHandler.GetByID(w, r)
+		case http.MethodPatch:
+			postHandler.Update(w, r)
+		// case http.MethodDelete:
+		// 	postHandler.Delete(w, r)
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}

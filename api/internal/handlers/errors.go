@@ -1,25 +1,57 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"forum/internal/errs"
+	"io"
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
 )
 
-func handleError(w http.ResponseWriter, err error, defaultMessage string) {
+// func handleError(w http.ResponseWriter, err error, defaultMessage string) {
+func handleError(w http.ResponseWriter, err error) {
 	var validationErrs validator.ValidationErrors
 	var relationDeleteError errs.RelationDeleteError
 
 	switch {
+	case errors.Is(err, errs.ErrInvalidRequestBody):
+		message := err.Error()
+
+		var typeErr *json.UnmarshalTypeError
+		var syntaxErr *json.SyntaxError
+
+		switch {
+		case errors.As(err, &typeErr):
+			switch typeErr.Field {
+			case "category_ids":
+				message = "Field category_ids must be an array of integers"
+			case "title", "content":
+				message = fmt.Sprintf(
+					"Field %s must be a string",
+					typeErr.Field,
+				)
+			default:
+				message = "Invalid value type in JSON"
+			}
+
+		case errors.As(err, &syntaxErr),
+			errors.Is(err, io.ErrUnexpectedEOF):
+			message = "Invalid JSON: check brackets, quotes, and commas"
+
+		case errors.Is(err, io.EOF):
+			message = "Request body must not be empty"
+		}
+
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("%s", message))
 	case errors.As(err, &validationErrs):
-		writeError(w, http.StatusBadRequest, defaultMessage)
+		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.As(err, &relationDeleteError):
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("internal server error: %s", defaultMessage))
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("internal server error: %s", err))
 	}
 }
 
