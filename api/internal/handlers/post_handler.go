@@ -15,7 +15,7 @@ import (
 )
 
 type PostHandler struct {
-	service *service.PostService
+	service   *service.PostService
 	validator *validator.Validate
 }
 
@@ -25,7 +25,7 @@ func NewPostHandler(service *service.PostService) *PostHandler {
 	v.RegisterValidation("notblank", validateNotBlank)
 
 	return &PostHandler{
-		service: service,
+		service:   service,
 		validator: v,
 	}
 }
@@ -173,4 +173,56 @@ func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, updatedPost)
+}
+
+func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
+		return
+	}
+
+	force, ok := parseForce(w, r)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	err := h.service.Delete(ctx, id, force)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to delete post"), err))
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *PostHandler) Search(w http.ResponseWriter, r *http.Request) {
+	title := r.URL.Query().Get("title")
+	if title == "" {
+		writeError(w, http.StatusBadRequest, "title query parameter is required")
+		return
+	}
+
+	page, size, ok := parsePagination(w, r)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	posts, pagination, err := h.service.SearchByTitle(ctx, title, page, size)
+	if err != nil {
+		handleError(w, fmt.Errorf("%w: %w", "failed to search posts", err))
+		return
+	}
+
+	response := models.PaginatedResponse[models.Post]{
+		Items:      posts,
+		Pagination: pagination,
+	}
+
+	writeJSON(w, http.StatusOK, response)
 }

@@ -16,6 +16,21 @@ func parseID(w http.ResponseWriter, idStr string, errorMessage string) (int64, b
 	return id, true
 }
 
+func parseForce(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	forceStr := r.URL.Query().Get("force")
+	if forceStr == "" {
+		return false, true
+	}
+
+	force, err := strconv.ParseBool(forceStr)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid force parameter")
+		return false, false
+	}
+
+	return force, true
+}
+
 func parsePagination(w http.ResponseWriter, r *http.Request) (page int, size int, ok bool) {
 	page = 0
 	size = 10

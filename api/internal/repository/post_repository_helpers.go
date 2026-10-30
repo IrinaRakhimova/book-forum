@@ -10,6 +10,21 @@ import (
 	"forum/internal/models"
 )
 
+// func (r *PostRepository) postExists(ctx context.Context, id int64) error {
+// 	query := `SELECT id FROM posts WHERE id = ?;`
+
+// 	var postID int64
+// 	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
+// 	if err != nil {
+// 		if errors.Is(err, sql.ErrNoRows) {
+// 			return errs.ErrPostNotFound
+// 		}
+// 		return err
+// 	}
+
+// 	return nil
+// }
+
 func (r *PostRepository) postExistsTx(ctx context.Context, tx *sql.Tx, id int64) error {
 	query := `SELECT id FROM posts WHERE id = ?;`
 
