@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"forum/internal/errs"
 	"forum/internal/models"
-	"strings"
 )
 
 type PostRepository struct {
@@ -79,56 +78,22 @@ func (r *PostRepository) Create(ctx context.Context, post models.CreatePostReque
 	return r.getPostByID(ctx, postID)
 }
 
-func (r *PostRepository) GetAll(ctx context.Context, page, size int) ([]models.Post, error) {
-	offset := page * size
+func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOptions) ([]models.Post, error) {
+	if options.Page < 0 || options.Size <= 0 {
+		return nil, fmt.Errorf("invalid pagination: page must be >= 0 and size > 0")
+	}
 
-	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts
-		ORDER BY id
-		LIMIT ? OFFSET ?;
-	`
-
-	rows, err := r.db.QueryContext(ctx, query, size, offset) // returns a set of rows
+	where, args := buildPostWhere(options)
+	
+	orderBy, err := buildPostOrderBy(options.Sort)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	
+	offset := options.Page * options.Size
 
-	posts := make([]models.Post, 0)
-
-	for rows.Next() {
-		var post models.Post
-
-		err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
-		if err != nil {
-			return nil, err
-		}
-
-		err = r.loadPostRelations(ctx, &post)
-		if err != nil {
-			return nil, err
-		}
-
-		posts = append(posts, post)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return posts, nil
-}
-
-func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int64, page, size int) ([]models.Post, error) {
-	if len(categoryIDs) == 0 {
-		return []models.Post{}, nil
-	}
-
-	offset := page * size
-
-	queryTemplate := `
-		SELECT DISTINCT 
+	query := `
+		SELECT 
 			p.id, 
 			p.user_id, 
 			p.title, 
@@ -138,22 +103,12 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 			p.updated_at, 
 			p.deleted_at 
 		FROM posts p
-		JOIN post_categories pc ON pc.post_id = p.id
-		WHERE pc.category_id IN (%s)
-		ORDER BY id
+		` + where + `
+		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
 	`
 
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(categoryIDs)), ",")
-	query := fmt.Sprintf(queryTemplate, placeholders)
-
-	args := make([]any, 0, len(categoryIDs)+2)
-
-	for _, categoryID := range categoryIDs {
-		args = append(args, categoryID)
-	}
-
-	args = append(args, size, offset)
+	args = append(args, options.Size, offset)
 
 	rows, err := r.db.QueryContext(ctx, query, args...) // returns a set of rows
 	if err != nil {
@@ -166,12 +121,16 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 	for rows.Next() {
 		var post models.Post
 
-		err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
-		if err != nil {
-			return nil, err
-		}
-
-		err = r.loadPostRelations(ctx, &post)
+		err := rows.Scan(
+			&post.ID, 
+			&post.UserID, 
+			&post.Title, 
+			&post.Content, 
+			&post.IsDeleted, 
+			&post.CreatedAt, 
+			&post.UpdatedAt, 
+			&post.DeletedAt,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -183,8 +142,15 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 		return nil, err
 	}
 
+	// Close the result of the main query before executing additional queries in loadPostRelations
 	if err := rows.Close(); err != nil {
 		return nil, err
+	}
+
+	for i := range posts {
+		if err := r.loadPostRelations(ctx, &posts[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return posts, nil
@@ -341,39 +307,14 @@ func (r *PostRepository) GetByTitle(ctx context.Context, title string, page, siz
 	return posts, rows.Err()
 }
 
-func (r *PostRepository) CountAll(ctx context.Context) (int, error) {
+func (r *PostRepository) CountAll(ctx context.Context, options models.PostListOptions) (int, error) {
+	where, args := buildPostWhere(options)
+	
 	query := `
 		SELECT COUNT(*)
-		FROM posts
-		ORDER BY id;
-	`
-
-	var total int
-
-	err := r.db.QueryRowContext(ctx, query).Scan(&total) // returns a single row
-	if err != nil {
-		return 0, err
-	}
-
-	return total, nil
-}
-
-func (r *PostRepository) CountAllByCategoryIDs(ctx context.Context, categoryIDs []int64) (int, error) {
-	queryTemplate := `
-		SELECT COUNT(DISTINCT p.id)
 		FROM posts p
-		JOIN post_categories pc ON pc.post_id = p.id
-		WHERE pc.category_id IN (%s);
+		` + where +`;
 	`
-
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(categoryIDs)), ",")
-	query := fmt.Sprintf(queryTemplate, placeholders)
-
-	args := make([]any, 0, len(categoryIDs))
-
-	for _, categoryID := range categoryIDs {
-		args = append(args, categoryID)
-	}
 
 	var total int
 

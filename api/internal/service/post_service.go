@@ -20,34 +20,18 @@ func (s *PostService) Create(ctx context.Context, post models.CreatePostRequest)
 	return s.repo.Create(ctx, post)
 }
 
-func (s *PostService) GetAll(ctx context.Context, page, size int) ([]models.Post, models.Pagination, error) {
-	posts, err := s.repo.GetAll(ctx, page, size)
+func (s *PostService) GetAll(ctx context.Context, options models.PostListOptions) ([]models.Post, models.Pagination, error) {
+	posts, err := s.repo.GetAll(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	total, err := s.repo.CountAll(ctx)
+	total, err := s.repo.CountAll(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	pagination := models.NewPagination(page, size, total)
-
-	return posts, pagination, nil
-}
-
-func (s *PostService) GetByCategoryIDs(ctx context.Context, categoryIDs []int64, page, size int) ([]models.Post, models.Pagination, error) {
-	posts, err := s.repo.GetByCategoryIDs(ctx, categoryIDs, page, size)
-	if err != nil {
-		return nil, models.Pagination{}, err
-	}
-
-	total, err := s.repo.CountAllByCategoryIDs(ctx, categoryIDs)
-	if err != nil {
-		return nil, models.Pagination{}, err
-	}
-
-	pagination := models.NewPagination(page, size, total)
+	pagination := models.NewPagination(options.Page, options.Size, total)
 
 	return posts, pagination, nil
 }
