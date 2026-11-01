@@ -271,7 +271,6 @@ $('postForm').onsubmit = async event => {
     await loadProfile();
     if (!currentUser) throw new Error('Please sign in before saving your discussion.');
     if (editingPostID && selectedPost?.user_id !== currentUser.id) throw new Error('You can only edit your own discussions.');
-    if (!editingPostID) payload.user_id = currentUser.id;
     const saved = await (await request(editingPostID ? `/api/posts/${editingPostID}` : '/api/posts', {
       method: editingPostID ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)

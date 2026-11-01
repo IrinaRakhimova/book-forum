@@ -56,6 +56,6 @@ func (s *PostService) GetByID(ctx context.Context, id int64) (models.PostDetails
 	return s.repo.GetByID(ctx, id)
 }
 
-func (s *PostService) Update(ctx context.Context, post models.UpdatePostRequest, id int64) (models.Post, error) {
-	return s.repo.Update(ctx, post, id)
+func (s *PostService) Update(ctx context.Context, post models.UpdatePostRequest, id, userID int64) (models.Post, error) {
+	return s.repo.Update(ctx, post, id, userID)
 }

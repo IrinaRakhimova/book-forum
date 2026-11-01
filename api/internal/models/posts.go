@@ -34,7 +34,7 @@ type PostDetails struct {
 }
 
 type CreatePostRequest struct {
-	UserID      int64   `json:"user_id,omitempty" validate:"required,gt=0"`
+	UserID      int64   `json:"-" validate:"required,gt=0"`
 	Title       string  `json:"title" validate:"required,notblank,min=2,max=100"`
 	Content     string  `json:"content" validate:"required,notblank,min=2,max=5000"`
 	CategoryIDs []int64 `json:"category_ids" validate:"required,unique,dive,gt=0"`

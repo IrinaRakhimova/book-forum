@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"forum/internal/errs"
 	"forum/internal/models"
 	"strings"
 )
@@ -201,7 +203,7 @@ func (r *PostRepository) GetByID(ctx context.Context, id int64) (models.PostDeta
 	return post, nil
 }
 
-func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostRequest, id int64) (models.Post, error) {
+func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostRequest, id, userID int64) (models.Post, error) {
 	// Start a transaction so all changes are saved or rolled back together.
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -211,10 +213,16 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 	// Roll back the transaction if any error happens before Commit.
 	defer tx.Rollback()
 
-	// err = r.postExistsTx(ctx, tx, id)
-	err = r.postExistsAndNotDeletedTx(ctx, tx, id)
+	var ownerID int64
+	err = tx.QueryRowContext(ctx, `SELECT user_id FROM posts WHERE id = ? AND is_deleted = 0`, id).Scan(&ownerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return models.Post{}, errs.ErrPostNotFound
+	}
 	if err != nil {
 		return models.Post{}, err
+	}
+	if ownerID != userID {
+		return models.Post{}, errs.ErrPostForbidden
 	}
 
 	// Validate the new categories before changing the post

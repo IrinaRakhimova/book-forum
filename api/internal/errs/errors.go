@@ -5,6 +5,7 @@ import (
 )
 
 var (
+	ErrPostForbidden = errors.New("you can only edit your own posts")
 	ErrPostNotFound = errors.New("post not found")
 
 	ErrInvalidPostRelations = errors.New("one or more categories not found")

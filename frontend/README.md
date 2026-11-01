@@ -31,8 +31,9 @@ uploads have been removed because they have no backend routes.
 Use **Start a discussion** to publish a title, body, and categories. Use **Read
 discussion** to view comments and **Edit discussion** on your own posts to update
 the title, body, or categories. Failed saves keep your draft in the editor.
-The UI checks the session before saving and shows editing controls only to the
-author; the API still needs server-side authentication and ownership enforcement.
+The API requires a valid session for creating and editing discussions, derives
+the author from that session, and rejects edits by anyone other than the author.
+Creation requests must omit `user_id`.
 
 The discussion list and your profile are separate views. After signing in, use
 **Your profile** to open your username and avatar settings. **Back to discussions**,

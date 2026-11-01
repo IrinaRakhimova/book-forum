@@ -32,10 +32,10 @@ func New(cfg config.Config) (*App, error) {
 
 	postRepo := repository.NewPostRepository(db)
 	postService := service.NewPostService(postRepo)
-	postHandler := handlers.NewPostHandler(postService)
 
 	authRepo := repository.NewAuthRepository(db)
 	authService := service.NewAuthService(authRepo)
+	postHandler := handlers.NewPostHandler(postService, authService)
 	authHandler := handlers.NewAuthHandler(authService)
 
 	profileRepo := repository.NewProfileRepository(db)

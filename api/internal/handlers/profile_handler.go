@@ -22,32 +22,10 @@ func NewProfileHandler(profileService *service.ProfileService, authService servi
 	}
 }
 
-func (h *ProfileHandler) authenticatedUserID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	cookie, err := r.Cookie(SessionCookieName)
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, "Please log in")
-		return 0, false
-	}
-
-	session, err := h.authService.ValidateSession(cookie.Value)
-	if err != nil {
-		if errors.Is(err, service.ErrSessionExpired) {
-			writeError(w, http.StatusUnauthorized, "Your session is invalid or expired",)
-			return 0, false
-		}
-
-		log.Printf("validate session: %v", err)
-		writeError(w, http.StatusInternalServerError, "Could not validate your session",)
-		return 0, false
-	}
-
-	return session.UserID, true
-}
-
 func (h *ProfileHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
-	userID, ok := h.authenticatedUserID(w, r)
+	userID, ok := authenticatedUserID(w, r, h.authService)
 	if !ok {
 		return
 	}
@@ -64,7 +42,7 @@ func (h *ProfileHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 func (h *ProfileHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
-	userID, ok := h.authenticatedUserID(w, r)
+	userID, ok := authenticatedUserID(w, r, h.authService)
 	if !ok {
 		return
 	}

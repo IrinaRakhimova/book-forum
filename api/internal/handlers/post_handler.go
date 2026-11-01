@@ -16,21 +16,27 @@ import (
 
 type PostHandler struct {
 	service *service.PostService
+	authService service.AuthService
 	validator *validator.Validate
 }
 
-func NewPostHandler(service *service.PostService) *PostHandler {
+func NewPostHandler(service *service.PostService, authService service.AuthService) *PostHandler {
 	v := validator.New()
 
 	v.RegisterValidation("notblank", validateNotBlank)
 
 	return &PostHandler{
 		service: service,
+		authService: authService,
 		validator: v,
 	}
 }
 
 func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authenticatedUserID(w, r, h.authService)
+	if !ok {
+		return
+	}
 	var req models.CreatePostRequest
 
 	decoder := json.NewDecoder(r.Body)
@@ -41,6 +47,8 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+
+	req.UserID = userID
 
 	if len(req.CategoryIDs) == 0 {
 		writeError(w, http.StatusBadRequest, "at least one category is required")
@@ -132,6 +140,10 @@ func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authenticatedUserID(w, r, h.authService)
+	if !ok {
+		return
+	}
 	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
 	if !ok {
 		return
@@ -166,7 +178,7 @@ func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	updatedPost, err := h.service.Update(ctx, req, id)
+	updatedPost, err := h.service.Update(ctx, req, id, userID)
 	if err != nil {
 		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to update post"), err))
 		return
