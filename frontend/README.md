@@ -1,42 +1,42 @@
 # Forum frontend
 
-From the repository root, run `docker compose up --build`, then open
-http://localhost:8080. The frontend uses nginx to serve static files and proxy
-API, authentication, and avatar requests to the unchanged Go backend on the same
-origin. Database and uploaded avatars persist in the `forum-data` volume.
+Run `docker compose up --build` from the repository root and open
+http://localhost:8080. nginx serves the frontend and proxies backend requests
+on the same origin. The Docker volume retains database and avatar files.
 
-The UI supports the backend's existing routes:
+## Supported features
 
-- Paginated discussions: `GET /api/posts?page=0&size=10`
-- Category filtering: `GET /api/posts?category=ID` (category IDs are displayed on posts)
-- Multiple categories use repeated parameters, such as `?category=1&category=2`.
-- Page size can be set to 10, 25, 50, or 100 discussions using the filter form.
-- Discussion details, category names, and existing comments: `GET /api/posts/{id}`
-- Create discussions when signed in: JSON `POST /api/posts`
-- Edit your own discussions: JSON `PATCH /api/posts/{id}`
-- Registration and login: URL-encoded `POST /register` and `POST /login`
-- Logout: `POST /logout`
-- Current profile: `GET /api/me`
-- Avatar upload: multipart `POST /api/me/avatar`, field `avatar`
+- Paginated discussions using `GET /api/posts?page=0&size=10`.
+- Combined title, category, and author filters using `title`, repeated `category`
+  parameters, and `user_id`. Signed-in users can select **My Created Posts**.
+- Latest and most-commented ordering using `sort=created_at` or
+  `sort=comment_count`, with `order=desc`.
+- Read existing comments and category names using `GET /api/posts/{id}`.
+- Read-only post like/dislike totals from the discussion list.
+- Create discussions using JSON `POST /api/posts` with `title`, `content`, and
+  `category_ids`. Failed saves keep the draft.
+- Register and sign in using URL-encoded `POST /register` and `POST /login`.
+  Sign out using `POST /logout`; restore the session using `GET /api/me`.
+- View your username and avatar; upload JPEG/PNG avatars using multipart
+  `POST /api/me/avatar`, field `avatar` (2 MiB, maximum 2048 × 2048 pixels).
 
-Registration returns to sign-in; login restores the profile using the session
-cookie. Errors are shown without simulated success or local demo data.
+Category controls accept existing numeric IDs because the backend has no category
+list endpoint. Post details display category names and filter buttons. Authors
+are shown by user ID because the post responses do not provide usernames.
 
-The discussion list exposes category IDs; discussion details provide category
-names and buttons for filtering. The editor accepts existing category IDs because
-there is no category-list endpoint. Author IDs are displayed as supplied.
-Likes, dislikes, and comments are read-only. Voting,
-comment submission/replies, other members' profiles, liked/owned post filters,
-AI features, notes, book shelves, biographies, and profile editing beyond avatar
-uploads have been removed because they have no backend routes.
+The frontend contains no demo accounts or posts, simulated login, voting or reply
+controls, liked-post filters, AI features, reading shelves, notes, biographies,
+reading-status fields, avatar URL editing, or other-member profiles. These have
+no matching backend routes. Failed requests display an error instead of local
+success. Post detail reaction counts are not used because the backend currently
+returns zero there even when list counts are nonzero.
 
-Use **Start a discussion** to publish a title, body, and categories. Use **Read
-discussion** to view comments and **Edit discussion** on your own posts to update
-the title, body, or categories. Failed saves keep your draft in the editor.
-The API requires a valid session for creating and editing discussions, derives
-the author from that session, and rejects edits by anyone other than the author.
-Creation requests must omit `user_id`.
+## Backend features not exposed in the frontend
 
-The discussion list and your profile are separate views. After signing in, use
-**Your profile** to open your username and avatar settings. **Back to discussions**,
-the header navigation, or the logo returns to the forum with its filters and page preserved.
+- Editing a post (`PATCH /api/posts/{id}`).
+- Deleting a post (`DELETE /api/posts/{id}`, with owner authorization).
+- Additional sort fields/directions and adjustable page size.
+
+The separate title-search endpoint is covered by the combined list filter in the
+UI. Like-count sorting is intentionally not offered because the backend currently
+queries a nonexistent `likes` table for that option.
