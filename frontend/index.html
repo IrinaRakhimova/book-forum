@@ -14,8 +14,11 @@
     <aside>
       <h2>Discussions</h2>
       <form id="filterForm">
-        <label for="category">Category ID</label>
-        <input id="category" type="number" min="1" step="1" placeholder="All categories">
+        <label for="category">Category IDs</label>
+        <input id="category" placeholder="For example: 1, 2" aria-describedby="categoryHelp">
+        <p id="categoryHelp" class="muted">Leave blank for all categories, or separate IDs with commas.</p>
+        <label for="pageSize">Discussions per page</label>
+        <select id="pageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select>
         <button type="submit">Filter discussions</button>
         <button id="reset" type="button" class="secondary">All discussions</button>
       </form>

@@ -9,6 +9,8 @@ The UI supports the backend's existing routes:
 
 - Paginated discussions: `GET /api/posts?page=0&size=10`
 - Category filtering: `GET /api/posts?category=ID` (category IDs are displayed on posts)
+- Multiple categories use repeated parameters, such as `?category=1&category=2`.
+- Page size can be set to 10, 25, 50, or 100 discussions using the filter form.
 - Discussion details, category names, and existing comments: `GET /api/posts/{id}`
 - Create discussions when signed in: JSON `POST /api/posts`
 - Edit your own discussions: JSON `PATCH /api/posts/{id}`

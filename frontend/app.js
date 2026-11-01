@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let mode = 'login';
 let page = 0;
+let pageSize = 10;
 let category = '';
 let totalPages = 0;
 let feedRequest = 0;
@@ -74,8 +75,8 @@ async function loadFeed() {
   $('feed').textContent = 'Loading discussions…';
   $('previous').disabled = $('next').disabled = true;
   $('pageInfo').textContent = '';
-  const query = new URLSearchParams({ page, size: 10 });
-  if (category) query.set('category', category);
+  const query = new URLSearchParams({ page, size: pageSize });
+  if (category) for (const id of category.split(',')) query.append('category', id.trim());
   try {
     const data = await (await request(`/api/posts?${query}`)).json();
     if (sequence !== feedRequest) return;
@@ -180,7 +181,19 @@ $('avatarForm').onsubmit = async event => {
 };
 $('homeLink').onclick = event => { event.preventDefault(); showView('discussions'); };
 $('backToDiscussions').onclick = () => showView('discussions');
-$('filterForm').onsubmit = event => { event.preventDefault(); category = $('category').value; page = 0; loadFeed(); };
+$('filterForm').onsubmit = event => {
+  event.preventDefault();
+  const value = $('category').value.trim();
+  if (value && value.split(',').some(id => !/^[0-9]+$/.test(id.trim()) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0)) {
+    $('notice').textContent = 'Enter positive category IDs separated by commas.';
+    return;
+  }
+  $('notice').textContent = '';
+  category = value;
+  pageSize = Number($('pageSize').value);
+  page = 0;
+  loadFeed();
+};
 $('reset').onclick = () => { $('category').value = category = ''; page = 0; loadFeed(); };
 $('refresh').onclick = loadFeed;
 $('previous').onclick = () => { if (page > 0) { page--; loadFeed(); } };
