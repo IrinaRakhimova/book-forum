@@ -3,13 +3,14 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"forum/internal/errs"
 	"forum/internal/models"
 	"forum/internal/service"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -65,52 +66,100 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	createdPost, err := h.service.Create(ctx, req)
 	if err != nil {
-		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to create post"), err))
+		handleError(w, fmt.Errorf("failed to create post: %w", err))
 		return
 	}
 
 	writeJSON(w, http.StatusCreated, createdPost)
 }
 
+// {{baseUrl}}/api/posts?category=1&category=3&title=golang&sort=created_at&order=desc&page=0&size=20
 func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
-	var posts []models.Post
-	var pagination models.Pagination
-	var err error
-
-	categoryIDsStr := r.URL.Query()["category"]
+	query := r.URL.Query()
 
 	page, size, ok := parsePagination(w, r)
 	if !ok {
 		return
 	}
 
+	options := models.PostListOptions{
+		Page: page,
+		Size: size,
+		Sort: models.PostSort{
+			Field: "created_at",
+			Order: "desc",
+		},
+	}
+
+	categoryIDsStr := query["category"]
+	userID := query.Get("user_id")
+	search := strings.TrimSpace(query.Get("title"))
+	sortField := query.Get("sort")
+	sortOrder := strings.ToLower(query.Get("order"))
+
+	//{{baseUrl}}/api/posts?category=1&category=3&title=golang&sort=created_at&order=desc&page=0&size=20
+	for _, v := range categoryIDsStr {
+		id, ok := parseID(w, v, "invalid category id")
+		if !ok {
+			return
+		}
+
+		options.CategoryIDs = append(options.CategoryIDs, id)
+	}
+
+	if userID != "" {
+		id, ok := parseID(w, userID, "invalid user id")
+		if !ok {
+			return
+		}
+
+		options.UserID = id
+	}
+
+	if search != "" {
+		if utf8.RuneCountInString(search) > 30 {
+			writeError(w, http.StatusBadRequest, "title query parameter cannot be more than 30 characters")
+			return
+		}
+	}
+
+	options.Search = search
+
+	if query.Has("sort") {
+		switch sortField {
+			case "id", "created_at", "like_count", "comment_count":
+				options.Sort.Field = sortField
+			default:
+				writeError(
+					w,
+					http.StatusBadRequest,
+					"sort must be one of: id, created_at, like_count, comment_count",
+				)
+				return
+		}
+	}
+
+	if query.Has("order") {
+		switch sortOrder {
+			case "asc", "desc":
+				options.Sort.Order = sortOrder
+			default:
+				writeError(
+					w,
+					http.StatusBadRequest,
+					"order must be asc or desc",
+				)
+				return
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	if len(categoryIDsStr) > 0 {
-		// Retrieve posts filtered by categories
-		var categoryIDs []int64
-
-		for _, v := range categoryIDsStr {
-			id, ok := parseID(w, v, "invalid category id")
-			if !ok {
-				return
-			}
-
-			categoryIDs = append(categoryIDs, id)
-		}
-
-		posts, pagination, err = h.service.GetByCategoryIDs(ctx, categoryIDs, page, size)
-		if err != nil {
-			handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get posts"), err))
-			return
-		}
-	} else {
-		posts, pagination, err = h.service.GetAll(ctx, page, size)
-		if err != nil {
-			handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get posts"), err))
-			return
-		}
+	posts, pagination, err := h.service.GetAll(ctx, options)
+	if err != nil {
+		handleError(w, fmt.Errorf("failed to get posts: %w", err))
+		return
 	}
 
 	response := models.PaginatedResponse[models.Post]{
@@ -132,7 +181,7 @@ func (h *PostHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	post, err := h.service.GetByID(ctx, id)
 	if err != nil {
-		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to get post"), err))
+		handleError(w, fmt.Errorf("failed to get post: %w", err))
 		return
 	}
 
@@ -180,9 +229,61 @@ func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	updatedPost, err := h.service.Update(ctx, req, id, userID)
 	if err != nil {
-		handleError(w, fmt.Errorf("%w: %w", errors.New("failed to update post"), err))
+		handleError(w, fmt.Errorf("failed to update post: %w", err))
 		return
 	}
 
 	writeJSON(w, http.StatusOK, updatedPost)
+}
+
+func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
+		return
+	}
+
+	force, ok := parseForce(w, r)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	err := h.service.Delete(ctx, id, force)
+	if err != nil {
+		handleError(w, fmt.Errorf("failed to delete post: %w", err))
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *PostHandler) Search(w http.ResponseWriter, r *http.Request) {
+	title := r.URL.Query().Get("title")
+	if title == "" {
+		writeError(w, http.StatusBadRequest, "title query parameter is required")
+		return
+	}
+
+	page, size, ok := parsePagination(w, r)
+	if !ok {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	posts, pagination, err := h.service.SearchByTitle(ctx, title, page, size)
+	if err != nil {
+		handleError(w, fmt.Errorf("failed to search posts: %w", err))
+		return
+	}
+
+	response := models.PaginatedResponse[models.Post]{
+		Items:      posts,
+		Pagination: pagination,
+	}
+
+	writeJSON(w, http.StatusOK, response)
 }

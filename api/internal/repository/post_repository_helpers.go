@@ -10,6 +10,21 @@ import (
 	"forum/internal/models"
 )
 
+// func (r *PostRepository) postExists(ctx context.Context, id int64) error {
+// 	query := `SELECT id FROM posts WHERE id = ?;`
+
+// 	var postID int64
+// 	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
+// 	if err != nil {
+// 		if errors.Is(err, sql.ErrNoRows) {
+// 			return errs.ErrPostNotFound
+// 		}
+// 		return err
+// 	}
+
+// 	return nil
+// }
+
 func (r *PostRepository) postExistsTx(ctx context.Context, tx *sql.Tx, id int64) error {
 	query := `SELECT id FROM posts WHERE id = ?;`
 
@@ -331,4 +346,85 @@ func (r *PostRepository) replacePostCategories(ctx context.Context, tx *sql.Tx, 
 
 	// Add new links between the post and its actors.
 	return r.insertPostCategories(ctx, tx, postID, categoryIDs)
+}
+
+func buildPostOrderBy(sort models.PostSort) (string, error) {
+	var field string
+
+	switch sort.Field {
+	case "", "created_at":
+		field = "p.created_at"
+
+	case "id":
+		field = "p.id"
+
+	case "like_count":
+		field = `(SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)`
+
+	case "comment_count":
+		field = `(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id)`
+
+	default:
+		return "", fmt.Errorf("unsupported post sort field: %q", sort.Field)
+	}
+
+	var order string
+
+	switch sort.Order {
+	case "", "desc":
+		order = "DESC"
+
+	case "asc":
+		order = "ASC"
+
+	default:
+		return "", fmt.Errorf("unsupported post sort order: %q", sort.Order)
+	}
+
+	orderBy := field + " " + order
+
+	if field != "p.id" {
+		orderBy += ", p.id " + order
+	}
+
+	return orderBy, nil
+}
+
+func buildPostWhere(options models.PostListOptions) (string, []any) {
+	conditions := []string{"p.is_deleted = FALSE"}
+	args := make([]any, 0)
+
+	if options.UserID != 0 {
+		conditions = append(conditions, "p.user_id = ?")
+		args = append(args, options.UserID)
+	}
+
+	if options.Search != "" {
+		conditions = append(conditions, "p.title LIKE ?")
+		args = append(args, "%"+options.Search+"%")
+	}
+
+	if len(options.CategoryIDs) > 0 {
+		placeholders := make([]string, len(options.CategoryIDs))
+
+		for i, id := range options.CategoryIDs {
+			placeholders[i] = "?"
+			args = append(args, id)
+		}
+
+		conditions = append(conditions, `
+			EXISTS (
+				SELECT 1
+				FROM post_categories pc
+				WHERE pc.post_id = p.id
+				  AND pc.category_id IN (`+strings.Join(placeholders, ", ")+`)
+			)
+		`)
+	}
+
+	if len(conditions) == 0 {
+		return "", args
+	}
+
+	return "WHERE " + strings.Join(conditions, " AND "), args
 }

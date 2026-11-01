@@ -1,8 +1,5 @@
 package models
 
-/* <-- POST --> */
-
-// post response
 type Post struct {
 	ID           int64   `json:"id"`
 	UserID       int64   `json:"user_id"`

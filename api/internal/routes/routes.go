@@ -45,12 +45,13 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler) {
 			postHandler.GetByID(w, r)
 		case http.MethodPatch:
 			postHandler.Update(w, r)
-		// case http.MethodDelete:
-		// 	postHandler.Delete(w, r)
+		case http.MethodDelete:
+			postHandler.Delete(w, r)
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+	mux.HandleFunc("GET /api/posts/search", postHandler.Search)
 }
 
 func RegisterAuthRoutes(mux *http.ServeMux, authHandler *handlers.AuthHandler) {

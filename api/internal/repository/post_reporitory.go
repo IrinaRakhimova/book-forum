@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"forum/internal/errs"
 	"forum/internal/models"
-	"strings"
 )
 
 type PostRepository struct {
@@ -49,20 +48,17 @@ func (r *PostRepository) Create(ctx context.Context, post models.CreatePostReque
 	`
 
 	result, err := tx.ExecContext(
-		ctx, 
-		query, 
-		post.UserID, 
-		post.Title, 
-		post.Content, 
-		// post.IsDeleted, 
-		// post.UpdatedAt, 
-		// post.DeletedAt, 
+		ctx,
+		query,
+		post.UserID,
+		post.Title,
+		post.Content,
 	)
 	if err != nil {
 		return models.Post{}, err
 	}
 
-	// Get the ID of the movie that was just created.
+	// Get the ID of the post that was just created.
 	postID, err := result.LastInsertId()
 	if err != nil {
 		return models.Post{}, err
@@ -79,60 +75,26 @@ func (r *PostRepository) Create(ctx context.Context, post models.CreatePostReque
 		return models.Post{}, err
 	}
 
-	// Return the created movie from the database.
+	// Return the created post from the database.
 	return r.getPostByID(ctx, postID)
 }
 
-func (r *PostRepository) GetAll(ctx context.Context, page, size int) ([]models.Post, error) {
-	offset := page * size
+func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOptions) ([]models.Post, error) {
+	if options.Page < 0 || options.Size <= 0 {
+		return nil, fmt.Errorf("invalid pagination: page must be >= 0 and size > 0")
+	}
 
-	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts
-		ORDER BY id
-		LIMIT ? OFFSET ?;
-	`
-
-	rows, err := r.db.QueryContext(ctx, query, size, offset) // returns a set of rows
+	where, args := buildPostWhere(options)
+	
+	orderBy, err := buildPostOrderBy(options.Sort)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	
+	offset := options.Page * options.Size
 
-	posts := make([]models.Post, 0)
-
-	for rows.Next() {
-		var post models.Post
-
-		err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
-		if err != nil {
-			return nil, err
-		}
-
-		err = r.loadPostRelations(ctx, &post)
-		if err != nil {
-			return nil, err
-		}
-
-		posts = append(posts, post)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return posts, nil
-}
-
-func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int64, page, size int) ([]models.Post, error) {
-	if len(categoryIDs) == 0 {
-		return []models.Post{}, nil
-	}
-
-	offset := page * size
-
-	queryTemplate := `
-		SELECT DISTINCT 
+	query := `
+		SELECT 
 			p.id, 
 			p.user_id, 
 			p.title, 
@@ -142,22 +104,12 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 			p.updated_at, 
 			p.deleted_at 
 		FROM posts p
-		JOIN post_categories pc ON pc.post_id = p.id
-		WHERE pc.category_id IN (%s)
-		ORDER BY id
+		` + where + `
+		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
 	`
 
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(categoryIDs)), ",")
-	query := fmt.Sprintf(queryTemplate, placeholders)
-
-	args := make([]any, 0, len(categoryIDs)+2)
-
-	for _, categoryID := range categoryIDs {
-		args = append(args, categoryID)
-	}
-
-	args = append(args, size, offset)
+	args = append(args, options.Size, offset)
 
 	rows, err := r.db.QueryContext(ctx, query, args...) // returns a set of rows
 	if err != nil {
@@ -170,12 +122,16 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 	for rows.Next() {
 		var post models.Post
 
-		err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
-		if err != nil {
-			return nil, err
-		}
-
-		err = r.loadPostRelations(ctx, &post)
+		err := rows.Scan(
+			&post.ID, 
+			&post.UserID, 
+			&post.Title, 
+			&post.Content, 
+			&post.IsDeleted, 
+			&post.CreatedAt, 
+			&post.UpdatedAt, 
+			&post.DeletedAt,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -187,8 +143,15 @@ func (r *PostRepository) GetByCategoryIDs(ctx context.Context, categoryIDs []int
 		return nil, err
 	}
 
+	// Close the result of the main query before executing additional queries in loadPostRelations
 	if err := rows.Close(); err != nil {
 		return nil, err
+	}
+
+	for i := range posts {
+		if err := r.loadPostRelations(ctx, &posts[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return posts, nil
@@ -266,42 +229,100 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 	return r.getPostByID(ctx, id)
 }
 
-func (r *PostRepository) CountAll(ctx context.Context) (int, error) {
-	query := `
-		SELECT COUNT(*)
-		FROM posts
-		ORDER BY id;
-	`
-
-	var total int
-
-	err := r.db.QueryRowContext(ctx, query).Scan(&total) // returns a single row
+func (r *PostRepository) Delete(ctx context.Context, id int64, force bool) error {
+	post, err := r.getPostByID(ctx, id)
 	if err != nil {
-		return 0, err
+		return err
 	}
 
-	return total, nil
+	if !force && (len(post.CategoryIDs) > 0) {
+		return errs.RelationDeleteError{
+			Message: fmt.Sprintf(
+				"cannot delete post '%s' because it has %d associated categories",
+				post.Title, len(post.CategoryIDs),
+			),
+		}
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if force {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM post_categories WHERE post_id = ?;`, id); err != nil {
+			return err
+		}
+	}
+
+	query := `DELETE FROM posts WHERE id = ?;`
+
+	result, err := tx.ExecContext(ctx, query, id)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return errs.ErrPostNotFound
+	}
+
+	return tx.Commit()
 }
 
-func (r *PostRepository) CountAllByCategoryIDs(ctx context.Context, categoryIDs []int64) (int, error) {
-	queryTemplate := `
-		SELECT COUNT(DISTINCT p.id)
-		FROM posts p
-		JOIN post_categories pc ON pc.post_id = p.id
-		WHERE pc.category_id IN (%s);
+func (r *PostRepository) GetByTitle(ctx context.Context, title string, page, size int) ([]models.Post, error) {
+	offset := page * size
+
+	query := `
+		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
+		FROM posts 
+		WHERE title LIKE ? 
+		ORDER BY id
+		LIMIT ? OFFSET ?;
 	`
+	// Wrap the title search term with wildcards for partial matching.
+	searchPattern := "%" + title + "%"
 
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(categoryIDs)), ",")
-	query := fmt.Sprintf(queryTemplate, placeholders)
+	rows, err := r.db.QueryContext(ctx, query, searchPattern, size, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
-	// args := make([]any, 0, len(categoryIDs)+2)
-	args := make([]any, 0, len(categoryIDs))
+	posts := make([]models.Post, 0)
 
-	for _, categoryID := range categoryIDs {
-		args = append(args, categoryID)
+	for rows.Next() {
+		var post models.Post
+
+		if err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt); err != nil {
+			return nil, err
+		}
+		if err := r.loadPostRelations(ctx, &post); err != nil {
+			return nil, err
+		}
+		posts = append(posts, post)
 	}
 
-	// args = append(args, size, offset)
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return posts, rows.Err()
+}
+
+func (r *PostRepository) CountAll(ctx context.Context, options models.PostListOptions) (int, error) {
+	where, args := buildPostWhere(options)
+	
+	query := `
+		SELECT COUNT(*)
+		FROM posts p
+		` + where +`;
+	`
 
 	var total int
 
@@ -311,4 +332,20 @@ func (r *PostRepository) CountAllByCategoryIDs(ctx context.Context, categoryIDs 
 	}
 
 	return total, nil
+}
+
+func (r *PostRepository) CountByTitle(ctx context.Context, title string) (int, error) {
+	query := `
+		SELECT COUNT(*) 
+		FROM posts 
+		WHERE title LIKE ?;
+	`
+
+	searchPattern := "%" + title + "%"
+
+	var total int
+
+	err := r.db.QueryRowContext(ctx, query, searchPattern).Scan(&total)
+
+	return total, err
 }
