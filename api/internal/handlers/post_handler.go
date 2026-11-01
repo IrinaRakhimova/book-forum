@@ -237,6 +237,11 @@ func (h *PostHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	userID, ok := authenticatedUserID(w, r, h.authService)
+	if !ok {
+		return
+	}
+
 	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
 	if !ok {
 		return
@@ -250,7 +255,7 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err := h.service.Delete(ctx, id, force)
+	err := h.service.Delete(ctx, id, userID, force)
 	if err != nil {
 		handleError(w, fmt.Errorf("failed to delete post: %w", err))
 		return

@@ -229,10 +229,13 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 	return r.getPostByID(ctx, id)
 }
 
-func (r *PostRepository) Delete(ctx context.Context, id int64, force bool) error {
+func (r *PostRepository) Delete(ctx context.Context, id, userID int64, force bool) error {
 	post, err := r.getPostByID(ctx, id)
 	if err != nil {
 		return err
+	}
+	if userID <= 0 || post.UserID != userID {
+		return errs.ErrPostDeleteForbidden
 	}
 
 	if !force && (len(post.CategoryIDs) > 0) {
@@ -256,9 +259,9 @@ func (r *PostRepository) Delete(ctx context.Context, id int64, force bool) error
 		}
 	}
 
-	query := `DELETE FROM posts WHERE id = ?;`
+	query := `DELETE FROM posts WHERE id = ? AND user_id = ?;`
 
-	result, err := tx.ExecContext(ctx, query, id)
+	result, err := tx.ExecContext(ctx, query, id, userID)
 	if err != nil {
 		return err
 	}

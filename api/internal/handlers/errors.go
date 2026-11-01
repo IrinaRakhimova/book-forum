@@ -17,6 +17,8 @@ func handleError(w http.ResponseWriter, err error) {
 	var relationDeleteError errs.RelationDeleteError
 
 	switch {
+	case errors.Is(err, errs.ErrPostDeleteForbidden):
+		writeError(w, http.StatusForbidden, errs.ErrPostDeleteForbidden.Error())
 	case errors.Is(err, errs.ErrPostForbidden):
 		writeError(w, http.StatusForbidden, errs.ErrPostForbidden.Error())
 	case errors.Is(err, errs.ErrInvalidRequestBody):

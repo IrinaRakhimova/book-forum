@@ -44,8 +44,8 @@ func (s *PostService) Update(ctx context.Context, post models.UpdatePostRequest,
 	return s.repo.Update(ctx, post, id, userID)
 }
 
-func (s *PostService) Delete(ctx context.Context, id int64, force bool) error {
-	return s.repo.Delete(ctx, id, force)
+func (s *PostService) Delete(ctx context.Context, id, userID int64, force bool) error {
+	return s.repo.Delete(ctx, id, userID, force)
 }
 
 func (s *PostService) SearchByTitle(ctx context.Context, title string, page, size int) ([]models.Post, models.Pagination, error) {
