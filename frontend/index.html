@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Literary Lions — Book Club Forum</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN & Palette Config -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            apricot: '#E1B07E',
+            peach: '#E5BE9E',
+            stone: '#CBC0AD',
+            sage: '#86A397',
+            plum: '#361D2E',
+            card: '#E2E4E0'
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            editorial: ['"Newsreader"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-peach text-plum font-sans antialiased min-h-screen flex flex-col selection:bg-apricot selection:text-plum">
+
+  <!-- MAIN HEADER -->
+  <header class="bg-peach border-b border-plum/10 px-6 lg:px-12 py-4 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+
+      <!-- Brand Logo (Resets filters and returns home when clicked) -->
+      <a href="#" onclick="resetFilter(); showForumView(); return false;" class="flex items-center gap-3.5 group focus:outline-none">
+        <svg class="w-12 h-12 text-plum transition-transform group-hover:scale-105" viewBox="0 0 100 115" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <mask id="visorCutout">
+              <rect width="100" height="115" fill="white"/>
+              <rect x="35" y="34" width="30" height="8" rx="4" fill="black"/>
+            </mask>
+          </defs>
+          <g mask="url(#visorCutout)" fill="currentColor">
+            <path d="M16 4 L28 16 L28 86 L58 86 L68 96 L16 96 Z" />
+            <path d="M36 4 L86 4 L86 96 L74 84 L74 16 L48 16 Z" />
+            <rect x="26" y="24" width="48" height="28" rx="14" />
+            <path d="M28 96 L39 96 L39 112 L33.5 106.5 L28 112 Z" />
+          </g>
+        </svg>
+        <div class="flex flex-col leading-none tracking-tight text-plum font-serif">
+          <span class="text-xl sm:text-2xl font-normal tracking-wide">LITERARY</span>
+          <span class="text-xl sm:text-2xl font-normal tracking-wide -mt-1">LIONS</span>
+        </div>
+      </a>
+
+      <!-- Search Pill -->
+      <div class="flex-1 max-w-md mx-4">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-plum/60 absolute left-4 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            oninput="handleSearch(this.value)"
+            placeholder="Search discussion titles..."
+            class="w-full pl-10 pr-9 py-2 rounded-full bg-sage/35 border border-plum/10 text-sm text-plum placeholder-plum/60 focus:outline-none focus:ring-2 focus:ring-plum/30 transition"
+          />
+          <button id="clearSearchBtn" onclick="resetFilter()" class="hidden absolute right-3 text-plum/50 hover:text-plum">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Auth / Member Actions -->
+      <div id="headerActions" class="flex items-center gap-3">
+        <!-- Populated dynamically by app.js -->
+      </div>
+    </div>
+  </header>
+
+  <!-- GUEST NOTICE BANNER -->
+  <div id="guestBanner" class="bg-apricot border-b border-plum/10 px-6 lg:px-12 py-2.5 text-xs text-plum">
+    <div class="max-w-7xl mx-auto flex items-center gap-2.5">
+      <i data-lucide="info" class="w-4 h-4 text-plum shrink-0"></i>
+      <span>You are viewing this page as a guest. <button onclick="openAuthModal('register')" class="underline font-semibold hover:text-plum/80">Register</button> to unlock all Literary Lion's features</span>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-8">
+
+    <!-- ========================================== -->
+    <!-- SCREEN 1 & 2: FORUM FEED VIEW              -->
+    <!-- ========================================== -->
+    <div id="forumView" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- LEFT SIDEBAR -->
+      <aside class="lg:col-span-3 space-y-6">
+        <div>
+          <h2 class="text-[11px] font-bold tracking-widest uppercase text-plum/80 px-3 mb-2">Categories</h2>
+          <div id="categoryNav" class="space-y-2">
+            <label for="categoryFilter" class="text-xs">Category IDs, separated by commas</label>
+            <input id="categoryFilter" class="w-full rounded-lg bg-card p-2" placeholder="e.g., 1, 2" />
+            <button onclick="applyCategoryFilter()" class="px-3 py-2 rounded-lg bg-apricot text-xs">Filter</button>
+          </div>
+        </div>
+
+        <!-- Personal Post Filters (Visible when Logged In) -->
+        <div id="memberFiltersBox" class="hidden pt-4 border-t border-plum/15">
+          <h2 class="text-[11px] font-bold tracking-widest uppercase text-plum/80 px-3 mb-2">Member Filters</h2>
+          <div class="space-y-1">
+            <button onclick="setOwnerFilter('all')" id="filter-all" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4"></i> All Discussions</span>
+            </button>
+            <button onclick="setOwnerFilter('created')" id="filter-created" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
+              <span class="flex items-center gap-2"><i data-lucide="pen-tool" class="w-4 h-4"></i> My Created Posts</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Guest Callout Box: Join the Lion's Den -->
+        <div id="guestCalloutCard" class="bg-sage/35 rounded-xl p-5 border border-plum/10 shadow-sm">
+          <h3 class="font-serif text-lg font-medium text-plum mb-2">Join the Lion's Den.</h3>
+          <p class="text-xs leading-relaxed text-plum/80 font-editorial mb-4">
+            Become a part of Literary Lions to publish discussions and share your reading insights.
+          </p>
+          <button onclick="openAuthModal('register')" class="w-full py-2 px-4 rounded-md bg-apricot hover:bg-apricot/80 text-plum font-semibold text-xs transition shadow-sm">
+            Create Account
+          </button>
+        </div>
+      </aside>
+
+      <!-- RIGHT DISCUSSION FEED -->
+      <main class="lg:col-span-9 space-y-5">
+
+        <!-- Back to Home / Filter Banner (Appears when filtering) -->
+        <div id="filterBackBar" class="hidden flex items-center justify-between bg-apricot/50 px-4 py-3 rounded-xl border border-plum/15">
+          <div class="flex items-center gap-2 text-xs font-semibold text-plum">
+            <i data-lucide="filter" class="w-4 h-4"></i>
+            <span id="activeFilterDescription">Active filters applied</span>
+          </div>
+          <button onclick="resetFilter()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-plum text-peach px-3.5 py-1.5 rounded-lg hover:bg-plum/80 transition shadow-sm">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Back to All Discussions</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h1 id="feedHeading" class="font-serif text-2xl sm:text-3xl text-plum font-normal">Recent Discussions</h1>
+
+          <!-- Sort Pills -->
+          <div class="flex items-center gap-2">
+            <button id="sortLatestBtn" onclick="setSort('latest')" class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-apricot text-plum transition">
+              Latest
+            </button>
+            <button id="sortCommentsBtn" onclick="setSort('comments')" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-plum/70 hover:text-plum transition">
+              Most commented
+            </button>
+          </div>
+        </div>
+
+        <p id="notice" role="status" class="text-sm"></p>
+        <!-- Posts List Container -->
+        <div id="feedContainer" class="space-y-4">
+          <!-- Populated by app.js -->
+        </div>
+        <div class="flex items-center justify-between gap-3">
+          <button id="previousPage" onclick="changePage(-1)" class="px-3 py-2 rounded-lg bg-apricot">Previous</button>
+          <span id="pageInfo" class="text-xs"></span>
+          <button id="nextPage" onclick="changePage(1)" class="px-3 py-2 rounded-lg bg-apricot">Next</button>
+        </div>
+      </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SCREEN 3: MEMBER PROFILE & ARCHIVE         -->
+    <!-- ========================================== -->
+    <div id="profileView" class="hidden space-y-6">
+      <button onclick="showForumView()" class="px-4 py-2 rounded-lg bg-apricot">Back to discussions</button>
+      <section class="bg-card rounded-xl p-6 border border-plum/10 space-y-4">
+        <h1 id="profileUsername" class="font-serif text-3xl"></h1>
+        <img id="profileAvatar" hidden alt="Your avatar" class="w-20 h-20 rounded-full object-cover" />
+        <form onsubmit="uploadAvatar(event)" class="space-y-3">
+          <label for="editAvatarFile" class="block text-sm">Upload a JPEG or PNG avatar (maximum 2 MiB, 2048 × 2048 pixels)</label>
+          <input id="editAvatarFile" type="file" accept="image/png,image/jpeg" required />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-plum text-peach">Upload avatar</button>
+          <p id="avatarStatus" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 1: SIGN IN / REGISTER                -->
+  <!-- ========================================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-plum/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-peach border border-plum/20 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative">
+      <button onclick="closeAuthModal()" class="absolute top-4 right-4 text-plum/60 hover:text-plum">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <h2 id="authModalTitle" class="font-serif text-2xl text-plum mb-1">Welcome Back</h2>
+      <p id="authModalSubtitle" class="text-xs text-plum/75 mb-6">Enter your email and password to sign in to the Literary Lions.</p>
+
+      <div id="authErrorBox" class="hidden mb-4 p-3 rounded-lg bg-red-900/15 border border-red-800/30 text-xs text-red-950 font-medium"></div>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="usernameFieldGroup" class="hidden">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Unique Username</label>
+          <input type="text" id="authUsername" placeholder="e.g., clara_m" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Email Address</label>
+          <input type="email" id="authEmail" required placeholder="reader@literarylions.org" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Password</label>
+          <input type="password" id="authPassword" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="w-full py-2.5 px-4 rounded-lg bg-plum text-peach font-semibold text-sm hover:bg-plum/90 transition">
+          Sign In
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-plum/10 text-center text-xs text-plum/80">
+        <span id="authSwitchPrompt">Don't have an account yet?</span>
+        <button id="authSwitchBtn" onclick="toggleAuthMode()" class="font-bold underline ml-1 text-plum">Register</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL 2: CREATE NEW DISCUSSION             -->
+  <!-- ========================================== -->
+  <div id="newPostModal" class="hidden fixed inset-0 z-50 bg-plum/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-peach border border-plum/20 rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button onclick="closeNewPostModal()" class="absolute top-4 right-4 text-plum/60 hover:text-plum">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <h2 class="font-serif text-2xl text-plum mb-1">Start a Literary Discussion</h2>
+      <p class="text-xs text-plum/75 mb-5">Share a chapter analysis, thematic question, or book review.</p>
+
+      <p id="postError" role="alert" class="text-sm mb-3"></p>
+      <form onsubmit="handleCreatePost(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Discussion Title</label>
+          <input type="text" id="postTitleInput" minlength="2" maxlength="100" required placeholder="e.g., Does Dune's ecological message hold up in the Anthropocene?" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
+        </div>
+
+        <div>
+          <label for="postCategoryInput" class="block text-xs mb-1">Existing category IDs, separated by commas</label>
+          <input id="postCategoryInput" required placeholder="e.g., 1, 2" class="w-full px-3 py-2 rounded-lg bg-card" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80">Your Analysis & Thoughts</label>
+
+          </div>
+          <textarea id="postContentInput" rows="5" minlength="2" maxlength="5000" required placeholder="Write your thesis, quote passages, or pose questions to the club..." class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum font-editorial leading-relaxed focus:outline-none focus:ring-2 focus:ring-plum"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" onclick="closeNewPostModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-plum/70 hover:text-plum">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-lg bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition">Publish Discussion</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- Application Scripts -->
+  <script src="app.js"></script>
+
+</body>
+</html>

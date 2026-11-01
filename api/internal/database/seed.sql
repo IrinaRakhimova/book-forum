@@ -109,6 +109,86 @@ INSERT OR IGNORE INTO posts (
         '2026-09-04 17:25:00',
         NULL,
         NULL
+    ),
+    (
+        7,
+        2,
+        'golang: building a simple HTTP server',
+        'A practical guide to creating an HTTP server using net/http.',
+        0,
+        '2026-09-10 10:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        8,
+        2,
+        'golang: working with HTML templates',
+        'Rendering HTML pages using the html/template package.',
+        0,
+        '2026-09-06 09:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        9,
+        2,
+        'golang: middleware for web applications',
+        'Implementing logging, authentication and recovery middleware.',
+        0,
+        '2026-09-15 18:30:00',
+        NULL,
+        NULL
+    ),
+    (
+        10,
+        2,
+        'golang: parsing query parameters',
+        'Reading filters, sorting and pagination from URL query parameters.',
+        0,
+        '2026-09-08 14:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        11,
+        2,
+        'golang: context and request timeouts',
+        'Using context to cancel database queries and handle request timeouts.',
+        0,
+        '2026-09-12 12:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        12,
+        1,
+        'golang: web application architecture',
+        'This post should be excluded by the user_id filter.',
+        0,
+        '2026-09-20 10:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        13,
+        2,
+        'golang: slices and maps',
+        'This post should be excluded by the category filter.',
+        0,
+        '2026-09-21 10:00:00',
+        NULL,
+        NULL
+    ),
+    (
+        14,
+        2,
+        'Building a REST API',
+        'This golang post should be excluded because its title does not match.',
+        0,
+        '2026-09-22 10:00:00',
+        NULL,
+        NULL
     );
 
 -- =========================
@@ -137,7 +217,29 @@ INSERT OR IGNORE INTO post_categories (post_id, category_id) VALUES
     (5, 8),
 
     (6, 2),
-    (6, 6);
+    (6, 6),
+
+    (7, 1),
+    (7, 2),
+
+    (8, 3),
+    (8, 2),
+
+    (9, 1),
+    (9, 3),
+    (9, 6),
+
+    (10, 3),
+
+    (11, 1),
+
+    (12, 1),
+    (12, 3),
+
+    (13, 2),
+
+    (14, 1),
+    (14, 3);
 
 -- =========================
 -- COMMENTS

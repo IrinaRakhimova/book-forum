@@ -1,0 +1,32 @@
+/* Smooth scrolling and subtle custom scrollbars */
+html {
+  scroll-behavior: smooth;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #E5BE9E;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBC0AD;
+  border-radius: 9999px;
+  border: 2px solid #E5BE9E;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #361D2E;
+}
+
+/* Subtle transition on cards */
+.discussion-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.discussion-card:hover {
+  transform: translateY(-1px);
+}

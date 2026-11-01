@@ -1,0 +1,14 @@
+services:
+  api:
+    build: ./api
+    working_dir: /data
+    volumes:
+      - forum-data:/data
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+volumes:
+  forum-data:

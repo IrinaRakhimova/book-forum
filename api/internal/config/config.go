@@ -10,6 +10,6 @@ func Load() Config {
 	return Config{
 		Port: ":8080",
 		DBPath: "./database.db",
-		AvatarDir: "api/uploads/avatars",
+		AvatarDir: "./uploads/avatars",
 	}
 }
