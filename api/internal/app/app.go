@@ -33,9 +33,14 @@ func New(cfg config.Config) (*App, error) {
 	postRepo := repository.NewPostRepository(db)
 	postService := service.NewPostService(postRepo)
 
+	commentRepo := repository.NewCommentRepository(db)
+	commentService := service.NewCommentService(commentRepo)
+
 	authRepo := repository.NewAuthRepository(db)
 	authService := service.NewAuthService(authRepo)
+
 	postHandler := handlers.NewPostHandler(postService, authService)
+	commentHandler := handlers.NewCommentHandler(commentService, &authService)
 	authHandler := handlers.NewAuthHandler(authService)
 
 	profileRepo := repository.NewProfileRepository(db)
@@ -44,6 +49,7 @@ func New(cfg config.Config) (*App, error) {
 
 	router := routes.NewRouter(routes.Handlers{
 		Post: postHandler,
+		Comment: commentHandler,
 		Auth: authHandler,
 		Profile: profileHandler,
 	})

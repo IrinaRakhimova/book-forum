@@ -7,6 +7,7 @@ import (
 var (
 	ErrPostForbidden = errors.New("you can only edit your own posts")
 	ErrPostDeleteForbidden = errors.New("you can only delete your own posts")
+	ErrCommentDeleteForbidden = errors.New("you can only delete your own comments")
 	ErrPostNotFound = errors.New("post not found")
 	
 	ErrCommentNotFound = errors.New("comment not found")

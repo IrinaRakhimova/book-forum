@@ -7,6 +7,7 @@ import (
 
 type Handlers struct {
 	Post    *handlers.PostHandler
+	Comment *handlers.CommentHandler
 	Auth    *handlers.AuthHandler
 	Profile *handlers.ProfileHandler
 }
@@ -14,12 +15,12 @@ type Handlers struct {
 func NewRouter(h Handlers) *http.ServeMux {
 	mux := http.NewServeMux()
 
-	RegisterPostRoutes(mux, h.Post)
+	RegisterPostRoutes(mux, h.Post, h.Comment)
 
 	return mux
 }
 
-func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler) {
+func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler, commentHandler *handlers.CommentHandler) {
 	mux.HandleFunc("/api/posts", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
@@ -52,18 +53,24 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler) {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
-	// mux.HandleFunc("/api/comments/{id}", func(w http.ResponseWriter, r *http.Request) {
-	// 	switch r.Method {
-	// 	case http.MethodGet:
-	// 		commentHandler.GetByID(w, r)
-	// 	case http.MethodPatch:
-	// 		commentHandler.Update(w, r)
-	// 	case http.MethodDelete:
-	// 		commentHandler.Delete(w, r)
-	// 	default:
-	// 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	// 	}
-	// })
-	// mux.HandleFunc("GET /api/posts/search", postHandler.Search)
+	mux.HandleFunc("/api/comments", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost:
+			commentHandler.Create(w, r)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/comments/{id}", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			commentHandler.GetByID(w, r)
+		case http.MethodPatch:
+			commentHandler.Update(w, r)
+		case http.MethodDelete:
+			commentHandler.Delete(w, r)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
 }
-
