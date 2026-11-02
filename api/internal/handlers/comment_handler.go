@@ -9,9 +9,7 @@ import (
 	"forum/internal/service"
 	"net/http"
 
-	// "strings"
 	"time"
-	// "unicode/utf8"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -35,10 +33,10 @@ func NewCommentHandler(service *service.CommentService, authService *service.Aut
 }
 
 func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
-	// userID, ok := authenticatedUserID(w, r, h.authService)
-	// if !ok {
-	// 	return
-	// }
+	userID, ok := authenticatedUserID(w, r, *h.authService)
+	if !ok {
+		return
+	}
 	var req models.CreateCommentRequest
 
 	decoder := json.NewDecoder(r.Body)
@@ -50,7 +48,7 @@ func (h *CommentHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// req.UserID = userID
+	req.UserID = userID
 
 	if err := h.validator.Struct(req); err != nil {
 		writeError(w, http.StatusBadRequest, formatValidationError(err))
@@ -93,9 +91,7 @@ func (h *CommentHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// var userID int64 = 1
-
-	id, ok := parseID(w, r.PathValue("id"), "invalid comment id")
+	commentID, ok := parseID(w, r.PathValue("id"), "invalid comment id")
 	if !ok {
 		return
 	}
@@ -124,7 +120,7 @@ func (h *CommentHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	updatedPost, err := h.service.Update(ctx, req, id, userID)
+	updatedPost, err := h.service.Update(ctx, req, commentID, userID)
 	if err != nil {
 		handleError(w, fmt.Errorf("failed to update comment: %w", err))
 		return
@@ -134,12 +130,10 @@ func (h *CommentHandler) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CommentHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	// userID, ok := authenticatedUserID(w, r, *h.authService)
-	// if !ok {
-	// 	return
-	// }
-
-	var userID int64 = 3
+	userID, ok := authenticatedUserID(w, r, *h.authService)
+	if !ok {
+		return
+	}
 
 	id, ok := parseID(w, r.PathValue("id"), "invalid comment id")
 	if !ok {

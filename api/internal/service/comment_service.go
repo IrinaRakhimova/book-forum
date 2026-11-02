@@ -24,8 +24,8 @@ func (s *CommentService) GetByID(ctx context.Context, id int64) (models.Comment,
 	return s.repo.GetByID(ctx, id)
 }
 
-func (s *CommentService) Update(ctx context.Context, comment models.UpdateCommentRequest, id, userID int64) (models.Comment, error) {
-	return s.repo.Update(ctx, comment, id, userID)
+func (s *CommentService) Update(ctx context.Context, comment models.UpdateCommentRequest, commentID, userID int64) (models.Comment, error) {
+	return s.repo.Update(ctx, comment, commentID, userID)
 }
 
 func (s *CommentService) Delete(ctx context.Context, id, userID int64) error {

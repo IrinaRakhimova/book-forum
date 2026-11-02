@@ -16,9 +16,9 @@ import (
 )
 
 type PostHandler struct {
-	service *service.PostService
+	service     *service.PostService
 	authService service.AuthService
-	validator *validator.Validate
+	validator   *validator.Validate
 }
 
 func NewPostHandler(service *service.PostService, authService service.AuthService) *PostHandler {
@@ -27,9 +27,9 @@ func NewPostHandler(service *service.PostService, authService service.AuthServic
 	v.RegisterValidation("notblank", validateNotBlank)
 
 	return &PostHandler{
-		service: service,
+		service:     service,
 		authService: authService,
-		validator: v,
+		validator:   v,
 	}
 }
 
@@ -96,7 +96,6 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	sortField := query.Get("sort")
 	sortOrder := strings.ToLower(query.Get("order"))
 
-	//{{baseUrl}}/api/posts?category=1&category=3&title=golang&sort=created_at&order=desc&page=0&size=20
 	for _, v := range categoryIDsStr {
 		id, ok := parseID(w, v, "invalid category id")
 		if !ok {
@@ -126,29 +125,29 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 
 	if query.Has("sort") {
 		switch sortField {
-			case "id", "created_at", "like_count", "comment_count":
-				options.Sort.Field = sortField
-			default:
-				writeError(
-					w,
-					http.StatusBadRequest,
-					"sort must be one of: id, created_at, like_count, comment_count",
-				)
-				return
+		case "id", "created_at", "like_count", "comment_count":
+			options.Sort.Field = sortField
+		default:
+			writeError(
+				w,
+				http.StatusBadRequest,
+				"sort must be one of: id, created_at, like_count, comment_count",
+			)
+			return
 		}
 	}
 
 	if query.Has("order") {
 		switch sortOrder {
-			case "asc", "desc":
-				options.Sort.Order = sortOrder
-			default:
-				writeError(
-					w,
-					http.StatusBadRequest,
-					"order must be asc or desc",
-				)
-				return
+		case "asc", "desc":
+			options.Sort.Order = sortOrder
+		default:
+			writeError(
+				w,
+				http.StatusBadRequest,
+				"order must be asc or desc",
+			)
+			return
 		}
 	}
 
@@ -246,15 +245,10 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	force, ok := parseForce(w, r)
-	if !ok {
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	err := h.service.Delete(ctx, id, userID, force)
+	err := h.service.Delete(ctx, id, userID)
 	if err != nil {
 		handleError(w, fmt.Errorf("failed to delete post: %w", err))
 		return
@@ -268,7 +262,7 @@ func (h *PostHandler) GetPostComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	
+
 	query := r.URL.Query()
 
 	page, size, ok := parsePagination(w, r)
@@ -291,29 +285,29 @@ func (h *PostHandler) GetPostComments(w http.ResponseWriter, r *http.Request) {
 
 	if query.Has("sort") {
 		switch sortField {
-			case "id", "created_at", "like_count", "comment_count":
-				options.Sort.Field = sortField
-			default:
-				writeError(
-					w,
-					http.StatusBadRequest,
-					"sort must be one of: id, created_at, like_count, comment_count",
-				)
-				return
+		case "id", "created_at", "like_count", "comment_count":
+			options.Sort.Field = sortField
+		default:
+			writeError(
+				w,
+				http.StatusBadRequest,
+				"sort must be one of: id, created_at, like_count, comment_count",
+			)
+			return
 		}
 	}
 
 	if query.Has("order") {
 		switch sortOrder {
-			case "asc", "desc":
-				options.Sort.Order = sortOrder
-			default:
-				writeError(
-					w,
-					http.StatusBadRequest,
-					"order must be asc or desc",
-				)
-				return
+		case "asc", "desc":
+			options.Sort.Order = sortOrder
+		default:
+			writeError(
+				w,
+				http.StatusBadRequest,
+				"order must be asc or desc",
+			)
+			return
 		}
 	}
 
@@ -340,13 +334,12 @@ func (h *PostHandler) CreatePostComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// userID, ok := authenticatedUserID(w, r, h.authService)
-	// if !ok {
-	// 	return
-	// }
-	var req models.CreateCommentRequest
+	userID, ok := authenticatedUserID(w, r, h.authService)
+	if !ok {
+		return
+	}
 
-	req.PostID = id
+	var req models.CreateCommentRequest
 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
@@ -357,7 +350,8 @@ func (h *PostHandler) CreatePostComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// req.UserID = userID
+	req.PostID = id
+	req.UserID = userID
 
 	if err := h.validator.Struct(req); err != nil {
 		writeError(w, http.StatusBadRequest, formatValidationError(err))

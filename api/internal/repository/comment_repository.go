@@ -22,17 +22,33 @@ func NewCommentRepository(db *sql.DB) *CommentRepository {
 }
 
 func (r *CommentRepository) Create(ctx context.Context, comment models.CreateCommentRequest) (models.Comment, error) {
-	err := r.postExists(ctx, comment.PostID)
-	if err != nil {
-		return models.Comment{}, err
-	}
-	
 	// Start a transaction so all inserts are saved or rolled back together.
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return models.Comment{}, err
 	}
 	defer tx.Rollback()
+
+	err = r.postExistsAndNotDeletedTx(ctx, tx, comment.PostID)
+	if err != nil {
+		return models.Comment{}, err
+	}
+
+	if comment.ParentCommentID != nil {
+		var parentPostID int64
+
+		err = tx.QueryRowContext(ctx, `SELECT post_id FROM comments WHERE id = ? AND is_deleted = 0`, *comment.ParentCommentID).Scan(&parentPostID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return models.Comment{}, errs.ErrCommentNotFound
+			}
+			return models.Comment{}, err
+		}
+		if parentPostID != comment.PostID {
+			return models.Comment{}, errs.ErrInvalidParentComment
+		}
+
+	}
 
 	query := `
 		INSERT INTO comments (
@@ -83,6 +99,87 @@ func (r *CommentRepository) Create(ctx context.Context, comment models.CreateCom
 	return r.GetByID(ctx, commentID)
 }
 
+func (r *CommentRepository) GetByPostID(ctx context.Context, options models.CommentListOptions) ([]models.Comment, error) {
+	err := r.postExists(ctx, options.PostID)
+	if err != nil {
+		return []models.Comment{}, err
+	}
+
+	if options.Page < 0 || options.Size <= 0 {
+		return nil, fmt.Errorf("invalid pagination: page must be >= 0 and size > 0")
+	}
+
+	orderBy, err := buildCommentOrderBy(options.Sort)
+	if err != nil {
+		return nil, err
+	}
+
+	offset := options.Page * options.Size
+
+	query := `
+		SELECT 
+			c.id, 
+			c.post_id,
+			c.user_id, 
+			c.parent_comment_id,
+			c.content, 
+			c.is_deleted, 
+			c.created_at, 
+			c.updated_at, 
+			c.deleted_at 
+		FROM comments c
+		WHERE c.post_id = ?
+		ORDER BY ` + orderBy + `
+		LIMIT ? OFFSET ?;
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, options.PostID, options.Size, offset) // returns a set of rows
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	comments := make([]models.Comment, 0)
+
+	for rows.Next() {
+		var comment models.Comment
+
+		err := rows.Scan(
+			&comment.ID,
+			&comment.PostID,
+			&comment.UserID,
+			&comment.ParentCommentID,
+			&comment.Content,
+			&comment.IsDeleted,
+			&comment.CreatedAt,
+			&comment.UpdatedAt,
+			&comment.DeletedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan post comment: %w", err)
+		}
+
+		comments = append(comments, comment)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Close the result of the main query before executing additional queries in loadCommentRelations
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close post comments rows: %w", err)
+	}
+
+	for i := range comments {
+		if err := r.loadCommentRelations(ctx, &comments[i]); err != nil {
+			return nil, fmt.Errorf("load relations for comment %d: %w", comments[i].ID, err)
+		}
+	}
+
+	return comments, nil
+}
+
 func (r *CommentRepository) GetByID(ctx context.Context, id int64) (models.Comment, error) {
 	query := `
 		SELECT 
@@ -100,18 +197,18 @@ func (r *CommentRepository) GetByID(ctx context.Context, id int64) (models.Comme
 	`
 
 	row := r.db.QueryRowContext(ctx, query, id)
-	
+
 	comment := models.Comment{}
 
 	err := row.Scan(
-		&comment.ID, 
-		&comment.PostID, 
-		&comment.UserID, 
-		&comment.ParentCommentID, 
-		&comment.Content, 
-		&comment.IsDeleted, 
-		&comment.CreatedAt, 
-		&comment.UpdatedAt, 
+		&comment.ID,
+		&comment.PostID,
+		&comment.UserID,
+		&comment.ParentCommentID,
+		&comment.Content,
+		&comment.IsDeleted,
+		&comment.CreatedAt,
+		&comment.UpdatedAt,
 		&comment.DeletedAt,
 	)
 	if err != nil {
@@ -183,7 +280,7 @@ func (r *CommentRepository) getCommentCountByCommentID(ctx context.Context, comm
 	return total, nil
 }
 
-func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCommentRequest, id, userID int64) (models.Comment, error) {
+func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCommentRequest, commentID, userID int64) (models.Comment, error) {
 	// Start a transaction so all changes are saved or rolled back together.
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -194,15 +291,15 @@ func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCom
 	defer tx.Rollback()
 
 	var ownerID int64
-	err = tx.QueryRowContext(ctx, `SELECT user_id FROM posts WHERE id = ? AND is_deleted = 0`, id).Scan(&ownerID)
+	err = tx.QueryRowContext(ctx, `SELECT user_id FROM comments WHERE id = ? AND is_deleted = 0`, commentID).Scan(&ownerID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return models.Comment{}, errs.ErrPostNotFound
+		return models.Comment{}, errs.ErrCommentNotFound
 	}
 	if err != nil {
 		return models.Comment{}, err
 	}
 	if ownerID != userID {
-		return models.Comment{}, errs.ErrPostForbidden
+		return models.Comment{}, errs.ErrCommentForbidden
 	}
 
 	if comment.Content != nil {
@@ -214,7 +311,7 @@ func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCom
 			WHERE id = ?;
 		`
 
-		_, err := tx.ExecContext(ctx, query, comment.Content, id)
+		_, err := tx.ExecContext(ctx, query, comment.Content, commentID)
 		if err != nil {
 			return models.Comment{}, err
 		}
@@ -225,7 +322,7 @@ func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCom
 		return models.Comment{}, err
 	}
 
-	return r.GetByID(ctx, id)
+	return r.GetByID(ctx, commentID)
 }
 
 func (r *CommentRepository) Delete(ctx context.Context, id, userID int64) error {
@@ -248,7 +345,7 @@ func (r *CommentRepository) Delete(ctx context.Context, id, userID int64) error 
 		SET
 			is_deleted = 1,
 			deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP),
-			updated_at = CURRENT_TIMESTAMP
+			updated_at = COALESCE(updated_at, CURRENT_TIMESTAMP)
 		WHERE id = ? AND user_id = ?;
 	`
 
@@ -282,4 +379,37 @@ func (r *CommentRepository) postExists(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+func (r *CommentRepository) postExistsAndNotDeletedTx(ctx context.Context, tx *sql.Tx, id int64) error {
+	query := `SELECT id FROM posts WHERE id = ? AND is_deleted = 0;`
+
+	var postID int64
+
+	err := tx.QueryRowContext(ctx, query, id).Scan(&postID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errs.ErrPostNotFound
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (r *CommentRepository) CountByPostID(ctx context.Context, options models.CommentListOptions) (int, error) {
+	query := `
+		SELECT COUNT(*)
+		FROM comments c
+		WHERE c.post_id = ?;
+	`
+
+	var total int
+
+	err := r.db.QueryRowContext(ctx, query, options.PostID).Scan(&total) // returns a single row
+	if err != nil {
+		return 0, fmt.Errorf("count post comments: %w", err)
+	}
+
+	return total, nil
 }

@@ -11,24 +11,32 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-// func handleError(w http.ResponseWriter, err error, defaultMessage string) {
 func handleError(w http.ResponseWriter, err error) {
 	var validationErrs validator.ValidationErrors
 	var relationDeleteError errs.RelationDeleteError
 
 	switch {
-	case errors.Is(err, errs.ErrPostNotFound):
-		writeError(w, http.StatusNotFound, errs.ErrPostNotFound.Error())
+
 	case errors.Is(err, errs.ErrCommentNotFound):
 		writeError(w, http.StatusNotFound, errs.ErrCommentNotFound.Error())
+	case errors.Is(err, errs.ErrInvalidParentComment):
+		writeError(w, http.StatusBadRequest, errs.ErrInvalidParentComment.Error())
 	case errors.Is(err, errs.ErrDuplicateComment):
 		writeError(w, http.StatusConflict, errs.ErrDuplicateComment.Error())
-	case errors.Is(err, errs.ErrPostDeleteForbidden):
-		writeError(w, http.StatusForbidden, errs.ErrPostDeleteForbidden.Error())
+	case errors.Is(err, errs.ErrCommentForbidden):
+		writeError(w, http.StatusForbidden, errs.ErrCommentForbidden.Error())
 	case errors.Is(err, errs.ErrCommentDeleteForbidden):
 		writeError(w, http.StatusForbidden, errs.ErrCommentDeleteForbidden.Error())
+
+	case errors.Is(err, errs.ErrPostNotFound):
+		writeError(w, http.StatusNotFound, errs.ErrPostNotFound.Error())
+	case errors.Is(err, errs.ErrInvalidPostRelations):
+		writeError(w, http.StatusBadRequest, errs.ErrInvalidPostRelations.Error())
+	case errors.Is(err, errs.ErrPostDeleteForbidden):
+		writeError(w, http.StatusForbidden, errs.ErrPostDeleteForbidden.Error())
 	case errors.Is(err, errs.ErrPostForbidden):
 		writeError(w, http.StatusForbidden, errs.ErrPostForbidden.Error())
+
 	case errors.Is(err, errs.ErrInvalidRequestBody):
 		message := err.Error()
 
@@ -66,4 +74,3 @@ func handleError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusInternalServerError, fmt.Sprintf("internal server error: %s", err))
 	}
 }
-

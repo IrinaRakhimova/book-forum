@@ -14,7 +14,7 @@ import (
 
 type App struct {
 	Config config.Config
-	DB *sql.DB
+	DB     *sql.DB
 	Router *http.ServeMux
 }
 
@@ -31,32 +31,30 @@ func New(cfg config.Config) (*App, error) {
 	}
 
 	postRepo := repository.NewPostRepository(db)
-	postService := service.NewPostService(postRepo)
-
 	commentRepo := repository.NewCommentRepository(db)
-	commentService := service.NewCommentService(commentRepo)
-
 	authRepo := repository.NewAuthRepository(db)
+	profileRepo := repository.NewProfileRepository(db)
+
+	postService := service.NewPostService(postRepo, commentRepo)
+	commentService := service.NewCommentService(commentRepo)
 	authService := service.NewAuthService(authRepo)
+	profileService := service.NewProfileService(profileRepo, avatarStorage)
 
 	postHandler := handlers.NewPostHandler(postService, authService)
 	commentHandler := handlers.NewCommentHandler(commentService, &authService)
 	authHandler := handlers.NewAuthHandler(authService)
-
-	profileRepo := repository.NewProfileRepository(db)
-	profileService := service.NewProfileService(profileRepo, avatarStorage)
 	profileHandler := handlers.NewProfileHandler(profileService, authService)
 
 	router := routes.NewRouter(routes.Handlers{
-		Post: postHandler,
+		Post:    postHandler,
 		Comment: commentHandler,
-		Auth: authHandler,
+		Auth:    authHandler,
 		Profile: profileHandler,
 	})
 
 	return &App{
 		Config: cfg,
-		DB: db,
+		DB:     db,
 		Router: router,
 	}, nil
 }

@@ -5,57 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"forum/internal/errs"
 	"forum/internal/models"
+	"strings"
 )
-
-func (r *PostRepository) postExists(ctx context.Context, id int64) error {
-	query := `SELECT id FROM posts WHERE id = ?;`
-
-	var postID int64
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errs.ErrPostNotFound
-		}
-		return err
-	}
-
-	return nil
-}
-
-func (r *PostRepository) postExistsTx(ctx context.Context, tx *sql.Tx, id int64) error {
-	query := `SELECT id FROM posts WHERE id = ?;`
-
-	var postID int64
-
-	err := tx.QueryRowContext(ctx, query, id).Scan(&postID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errs.ErrPostNotFound
-		}
-		return err
-	}
-
-	return nil
-}
-
-func (r *PostRepository) postExistsAndNotDeletedTx(ctx context.Context, tx *sql.Tx, id int64) error {
-	query := `SELECT id FROM posts WHERE id = ? AND is_deleted = 0;`
-
-	var postID int64
-
-	err := tx.QueryRowContext(ctx, query, id).Scan(&postID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errs.ErrPostNotFound
-		}
-		return err
-	}
-
-	return nil
-}
 
 func (r *PostRepository) getPostByID(ctx context.Context, id int64) (models.Post, error) {
 	query := `
@@ -64,7 +17,7 @@ func (r *PostRepository) getPostByID(ctx context.Context, id int64) (models.Post
 		WHERE id = ?;
 	`
 
-	row := r.db.QueryRowContext(ctx, query, id) // returns a single row
+	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.Post{}
 
 	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
@@ -115,7 +68,7 @@ func (r *PostRepository) getCategoryIDsByPostID(ctx context.Context, postID int6
 		WHERE post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +106,7 @@ func (r *PostRepository) getReactionCountsByPostID(ctx context.Context, postID i
 	var likes int
 	var dislikes int
 
-	err := r.db.QueryRowContext(ctx, query, postID).Scan(&likes, &dislikes) // returns a single row
+	err := r.db.QueryRowContext(ctx, query, postID).Scan(&likes, &dislikes)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -185,7 +138,7 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 		WHERE id = ?;
 	`
 
-	row := r.db.QueryRowContext(ctx, query, id) // returns a single row
+	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.PostDetails{}
 
 	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
@@ -220,7 +173,7 @@ func (r *PostRepository) getCategoriesByPostID(ctx context.Context, postID int64
 		WHERE pc.post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +206,7 @@ func (r *PostRepository) getCommentsByPostID(ctx context.Context, postID int64) 
 		WHERE c.post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +261,6 @@ func validateRelationIDs(ctx context.Context, tx *sql.Tx, queryTemplate string, 
 }
 
 func (r *PostRepository) insertPostRelations(ctx context.Context, tx *sql.Tx, postID int64, categoryIDs []int64) error {
-	// Add links between the post and its categories.
 	err := r.insertPostCategories(ctx, tx, postID, categoryIDs)
 	if err != nil {
 		return err
@@ -343,7 +295,6 @@ func (r *PostRepository) replacePostCategories(ctx context.Context, tx *sql.Tx, 
 		return err
 	}
 
-	// Add new links between the post and its actors.
 	return r.insertPostCategories(ctx, tx, postID, categoryIDs)
 }
 
@@ -486,104 +437,4 @@ func buildCommentOrderBy(sort models.SortOptions) (string, error) {
 	}
 
 	return orderBy, nil
-}
-
-func (r *PostRepository) loadCommentRelations(ctx context.Context, comment *models.Comment) error {
-	likeCount, dislikeCount, err := r.getReactionCountsByCommentID(ctx, comment.ID)
-	if err != nil {
-		return err
-	}
-
-	commentCount, err := r.getCommentCountByCommentID(ctx, comment.ID)
-	if err != nil {
-		return err
-	}
-
-	comment.LikeCount = likeCount
-	comment.DislikeCount = dislikeCount
-	comment.CommentCount = commentCount
-
-	return nil
-}
-
-func (r *PostRepository) getReactionCountsByCommentID(ctx context.Context, commentID int64) (int, int, error) {
-	query := `
-		SELECT 
-			COUNT(CASE WHEN is_like = 1 THEN 1 END),
-			COUNT(CASE WHEN is_like = 0 THEN 1 END)
-		FROM comment_reactions
-		WHERE comment_id = ?;
-	`
-
-	var likes int
-	var dislikes int
-
-	err := r.db.QueryRowContext(ctx, query, commentID).Scan(&likes, &dislikes) // returns a single row
-	if err != nil {
-		return 0, 0, fmt.Errorf("count comment reactions: %w", err)
-	}
-
-	return likes, dislikes, nil
-}
-
-func (r *PostRepository) getCommentCountByCommentID(ctx context.Context, commentID int64) (int, error) {
-	query := `
-		SELECT COUNT(*) 
-		FROM comments 
-		WHERE parent_comment_id = ?;
-	`
-
-	var total int
-
-	err := r.db.QueryRowContext(ctx, query, commentID).Scan(&total)
-	if err != nil {
-		return 0, err
-	}
-
-	return total, nil
-}
-
-func (r *PostRepository) getCommentByID(ctx context.Context, id int64) (models.Comment, error) {
-	query := `
-		SELECT 
-			id, 
-			post_id,
-			user_id, 
-			parent_comment_id,
-			content, 
-			is_deleted, 
-			created_at, 
-			updated_at, 
-			deleted_at 
-		FROM comments
-		WHERE id = ?;
-	`
-
-	row := r.db.QueryRowContext(ctx, query, id)
-	
-	comment := models.Comment{}
-
-	err := row.Scan(
-		&comment.ID, 
-		&comment.PostID, 
-		&comment.UserID, 
-		&comment.ParentCommentID, 
-		&comment.Content, 
-		&comment.IsDeleted, 
-		&comment.CreatedAt, 
-		&comment.UpdatedAt, 
-		&comment.DeletedAt,
-	)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return models.Comment{}, errs.ErrCommentNotFound
-		}
-		return models.Comment{}, fmt.Errorf("scan comment: %w", err)
-	}
-
-	if err := r.loadCommentRelations(ctx, &comment); err != nil {
-		return models.Comment{}, fmt.Errorf("load relations for comment %d: %w", comment.ID, err)
-	}
-
-	return comment, nil
 }
