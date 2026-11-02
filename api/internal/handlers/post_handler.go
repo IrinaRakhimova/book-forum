@@ -333,3 +333,45 @@ func (h *PostHandler) GetPostComments(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, response)
 }
+
+func (h *PostHandler) CreatePostComment(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
+		return
+	}
+
+	// userID, ok := authenticatedUserID(w, r, h.authService)
+	// if !ok {
+	// 	return
+	// }
+	var req models.CreateCommentRequest
+
+	req.PostID = id
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	err := decoder.Decode(&req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	// req.UserID = userID
+
+	if err := h.validator.Struct(req); err != nil {
+		writeError(w, http.StatusBadRequest, formatValidationError(err))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	createdComment, err := h.service.CreatePostComment(ctx, req)
+	if err != nil {
+		handleError(w, fmt.Errorf("failed to create comment: %w", err))
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, createdComment)
+}

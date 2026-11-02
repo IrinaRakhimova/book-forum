@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"forum/internal/errs"
 	"forum/internal/models"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 type PostRepository struct {
@@ -409,4 +411,66 @@ func (r *PostRepository) CountPostComments(ctx context.Context, options models.C
 	}
 
 	return total, nil
+}
+
+func (r *PostRepository) CreatePostComment(ctx context.Context, comment models.CreateCommentRequest) (models.Comment, error) {
+	err := r.postExists(ctx, comment.PostID)
+	if err != nil {
+		return models.Comment{}, err
+	}
+	
+	// Start a transaction so all inserts are saved or rolled back together.
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return models.Comment{}, err
+	}
+	defer tx.Rollback()
+
+	query := `
+		INSERT INTO comments (
+			post_id, 
+			user_id, 
+			parent_comment_id,
+			content,
+			is_deleted,
+			created_at,
+			updated_at,
+			deleted_at
+		) 
+		VALUES (?, ?, ?, ?, 0, CURRENT_TIMESTAMP, NULL, NULL);
+	`
+
+	result, err := tx.ExecContext(
+		ctx,
+		query,
+		comment.PostID,
+		comment.UserID,
+		comment.ParentCommentID,
+		comment.Content,
+	)
+	if err != nil {
+		var sqliteErr sqlite3.Error
+
+		if errors.As(err, &sqliteErr) &&
+			sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
+			return models.Comment{}, errs.ErrDuplicateComment
+		}
+
+		return models.Comment{}, err
+	}
+
+	// Get the ID of the comment that was just created.
+	commentID, err := result.LastInsertId()
+	if err != nil {
+		return models.Comment{}, err
+	}
+
+	// Save all changes made inside the transaction.
+	err = tx.Commit()
+	if err != nil {
+		return models.Comment{}, err
+	}
+
+	// Return the created post from the database.
+	return r.getCommentByID(ctx, commentID)
 }

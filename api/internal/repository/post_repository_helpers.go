@@ -542,3 +542,48 @@ func (r *PostRepository) getCommentCountByCommentID(ctx context.Context, comment
 
 	return total, nil
 }
+
+func (r *PostRepository) getCommentByID(ctx context.Context, id int64) (models.Comment, error) {
+	query := `
+		SELECT 
+			id, 
+			post_id,
+			user_id, 
+			parent_comment_id,
+			content, 
+			is_deleted, 
+			created_at, 
+			updated_at, 
+			deleted_at 
+		FROM comments
+		WHERE id = ?;
+	`
+
+	row := r.db.QueryRowContext(ctx, query, id)
+	
+	comment := models.Comment{}
+
+	err := row.Scan(
+		&comment.ID, 
+		&comment.PostID, 
+		&comment.UserID, 
+		&comment.ParentCommentID, 
+		&comment.Content, 
+		&comment.IsDeleted, 
+		&comment.CreatedAt, 
+		&comment.UpdatedAt, 
+		&comment.DeletedAt,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.Comment{}, errs.ErrCommentNotFound
+		}
+		return models.Comment{}, fmt.Errorf("scan comment: %w", err)
+	}
+
+	if err := r.loadCommentRelations(ctx, &comment); err != nil {
+		return models.Comment{}, fmt.Errorf("load relations for comment %d: %w", comment.ID, err)
+	}
+
+	return comment, nil
+}

@@ -63,3 +63,7 @@ func (s *PostService) GetPostComments(ctx context.Context, options models.Commen
 
 	return comments, pagination, nil
 }
+
+func (s *PostService) CreatePostComment(ctx context.Context, comment models.CreateCommentRequest) (models.Comment, error) {
+	return s.repo.CreatePostComment(ctx, comment)
+}

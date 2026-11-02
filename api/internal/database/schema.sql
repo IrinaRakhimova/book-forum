@@ -108,3 +108,12 @@ ON post_reactions(post_id, is_like);
 
 CREATE INDEX IF NOT EXISTS idx_comment_reactions_comment_id_is_like
 ON comment_reactions(comment_id, is_like);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_comments_no_duplicates
+ON comments (
+    post_id,
+    user_id,
+    COALESCE(parent_comment_id, 0),
+    content
+)
+WHERE is_deleted = 0;

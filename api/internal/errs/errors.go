@@ -8,10 +8,14 @@ var (
 	ErrPostForbidden = errors.New("you can only edit your own posts")
 	ErrPostDeleteForbidden = errors.New("you can only delete your own posts")
 	ErrPostNotFound = errors.New("post not found")
+	
+	ErrCommentNotFound = errors.New("comment not found")
 
 	ErrInvalidPostRelations = errors.New("one or more categories not found")
 
 	ErrInvalidRequestBody = errors.New("invalid request body")
+
+	ErrDuplicateComment = errors.New("this comment is already posted in this thread")
 )
 
 type RelationDeleteError struct {

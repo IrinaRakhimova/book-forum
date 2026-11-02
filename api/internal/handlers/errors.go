@@ -20,6 +20,11 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errs.ErrPostNotFound):
 		writeError(w, http.StatusNotFound, errs.ErrPostNotFound.Error())
 	case errors.Is(err, errs.ErrPostDeleteForbidden):
+	case errors.Is(err, errs.ErrCommentNotFound):
+		writeError(w, http.StatusNotFound, errs.ErrCommentNotFound.Error())
+	case errors.Is(err, errs.ErrDuplicateComment):
+		writeError(w, http.StatusConflict, errs.ErrDuplicateComment.Error())
+	case errors.Is(err, errs.ErrPostDeleteForbidden):
 		writeError(w, http.StatusForbidden, errs.ErrPostDeleteForbidden.Error())
 	case errors.Is(err, errs.ErrPostForbidden):
 		writeError(w, http.StatusForbidden, errs.ErrPostForbidden.Error())

@@ -46,8 +46,8 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler) {
 		switch r.Method {
 		case http.MethodGet:
 			postHandler.GetPostComments(w, r)
-		// case http.MethodPost:
-		// 	postHandler.CreatePostComment(w, r)
+		case http.MethodPost:
+			postHandler.CreatePostComment(w, r)
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
