@@ -7,7 +7,7 @@ type Comment struct {
 	ID              int64   `json:"id"`
 	PostID          int64   `json:"post_id"`
 	UserID          int64   `json:"user_id"`
-	ParentCommentID int64   `json:"parent_comment_id"`
+	ParentCommentID *int64  `json:"parent_comment_id"`
 	Content         string  `json:"content"`
 	IsDeleted       bool    `json:"is_deleted"`
 	CreatedAt       string  `json:"created_at"`
@@ -22,7 +22,7 @@ type CommentDetails struct {
 	ID              int64     `json:"id"`
 	PostID          int64     `json:"post_id"`
 	UserID          int64     `json:"user_id"`
-	ParentCommentID int64     `json:"parent_comment_id"`
+	ParentCommentID *int64    `json:"parent_comment_id"`
 	Content         string    `json:"content"`
 	IsDeleted       bool      `json:"is_deleted"`
 	CreatedAt       string    `json:"created_at"`
@@ -57,13 +57,13 @@ type UpdateCommentRequest struct {
 }
 
 type CommentSummary struct {
-	ID              int64   `json:"id"`
+	ID int64 `json:"id"`
 	// PostID          int64   `json:"post_id"`
-	UserID          int64   `json:"user_id"`
+	UserID int64 `json:"user_id"`
 	// ParentCommentID int64   `json:"parent_comment_id"`
-	Content         string  `json:"content"`
+	Content string `json:"content"`
 	// IsDeleted       bool    `json:"is_deleted"`
-	CreatedAt       string  `json:"created_at"`
+	CreatedAt string `json:"created_at"`
 	// UpdatedAt       *string `json:"updated_at"`
 	// DeletedAt       *string `json:"deleted_at"`
 	// LikeCount       int     `json:"like_count"`

@@ -73,7 +73,6 @@ func (h *PostHandler) Create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, createdPost)
 }
 
-// {{baseUrl}}/api/posts?category=1&category=3&title=golang&sort=created_at&order=desc&page=0&size=20
 func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 
@@ -85,7 +84,7 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	options := models.PostListOptions{
 		Page: page,
 		Size: size,
-		Sort: models.PostSort{
+		Sort: models.SortOptions{
 			Field: "created_at",
 			Order: "desc",
 		},
@@ -264,29 +263,71 @@ func (h *PostHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *PostHandler) Search(w http.ResponseWriter, r *http.Request) {
-	title := r.URL.Query().Get("title")
-	if title == "" {
-		writeError(w, http.StatusBadRequest, "title query parameter is required")
+func (h *PostHandler) GetPostComments(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r.PathValue("id"), "invalid post id")
+	if !ok {
 		return
 	}
+	
+	query := r.URL.Query()
 
 	page, size, ok := parsePagination(w, r)
 	if !ok {
 		return
 	}
 
+	options := models.CommentListOptions{
+		Page: page,
+		Size: size,
+		Sort: models.SortOptions{
+			Field: "created_at",
+			Order: "desc",
+		},
+		PostID: id,
+	}
+
+	sortField := query.Get("sort")
+	sortOrder := strings.ToLower(query.Get("order"))
+
+	if query.Has("sort") {
+		switch sortField {
+			case "id", "created_at", "like_count", "comment_count":
+				options.Sort.Field = sortField
+			default:
+				writeError(
+					w,
+					http.StatusBadRequest,
+					"sort must be one of: id, created_at, like_count, comment_count",
+				)
+				return
+		}
+	}
+
+	if query.Has("order") {
+		switch sortOrder {
+			case "asc", "desc":
+				options.Sort.Order = sortOrder
+			default:
+				writeError(
+					w,
+					http.StatusBadRequest,
+					"order must be asc or desc",
+				)
+				return
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	posts, pagination, err := h.service.SearchByTitle(ctx, title, page, size)
+	comments, pagination, err := h.service.GetPostComments(ctx, options)
 	if err != nil {
-		handleError(w, fmt.Errorf("failed to search posts: %w", err))
+		handleError(w, fmt.Errorf("failed to get comments: %w", err))
 		return
 	}
 
-	response := models.PaginatedResponse[models.Post]{
-		Items:      posts,
+	response := models.PaginatedResponse[models.Comment]{
+		Items:      comments,
 		Pagination: pagination,
 	}
 

@@ -278,44 +278,85 @@ func (r *PostRepository) Delete(ctx context.Context, id, userID int64, force boo
 	return tx.Commit()
 }
 
-func (r *PostRepository) GetByTitle(ctx context.Context, title string, page, size int) ([]models.Post, error) {
-	offset := page * size
+func (r *PostRepository) GetPostComments(ctx context.Context, options models.CommentListOptions) ([]models.Comment, error) {
+	err := r.postExists(ctx, options.PostID)
+	if err != nil {
+		return []models.Comment{}, err
+	}
+	
+	if options.Page < 0 || options.Size <= 0 {
+		return nil, fmt.Errorf("invalid pagination: page must be >= 0 and size > 0")
+	}
+
+	orderBy, err := buildCommentOrderBy(options.Sort)
+	if err != nil {
+		return nil, err
+	}
+	
+	offset := options.Page * options.Size
 
 	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts 
-		WHERE title LIKE ? 
-		ORDER BY id
+		SELECT 
+			c.id, 
+			c.post_id,
+			c.user_id, 
+			c.parent_comment_id,
+			c.content, 
+			c.is_deleted, 
+			c.created_at, 
+			c.updated_at, 
+			c.deleted_at 
+		FROM comments c
+		WHERE c.post_id = ?
+		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
 	`
-	// Wrap the title search term with wildcards for partial matching.
-	searchPattern := "%" + title + "%"
 
-	rows, err := r.db.QueryContext(ctx, query, searchPattern, size, offset)
+	rows, err := r.db.QueryContext(ctx, query, options.PostID, options.Size, offset) // returns a set of rows
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	posts := make([]models.Post, 0)
+	comments := make([]models.Comment, 0)
 
 	for rows.Next() {
-		var post models.Post
+		var comment models.Comment
 
-		if err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt); err != nil {
-			return nil, err
+		err := rows.Scan(
+			&comment.ID, 
+			&comment.PostID, 
+			&comment.UserID, 
+			&comment.ParentCommentID, 
+			&comment.Content, 
+			&comment.IsDeleted, 
+			&comment.CreatedAt, 
+			&comment.UpdatedAt, 
+			&comment.DeletedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan post comment: %w", err)
 		}
-		if err := r.loadPostRelations(ctx, &post); err != nil {
-			return nil, err
-		}
-		posts = append(posts, post)
+
+		comments = append(comments, comment)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	return posts, rows.Err()
+	// Close the result of the main query before executing additional queries in loadCommentRelations
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close post comments rows: %w", err)
+	}
+
+	for i := range comments {
+		if err := r.loadCommentRelations(ctx, &comments[i]); err != nil {
+			return nil, fmt.Errorf("load relations for comment %d: %w", comments[i].ID, err)
+		}
+	}
+
+	return comments, nil
 }
 
 func (r *PostRepository) CountAll(ctx context.Context, options models.PostListOptions) (int, error) {
@@ -351,4 +392,21 @@ func (r *PostRepository) CountByTitle(ctx context.Context, title string) (int, e
 	err := r.db.QueryRowContext(ctx, query, searchPattern).Scan(&total)
 
 	return total, err
+}
+
+func (r *PostRepository) CountPostComments(ctx context.Context, options models.CommentListOptions) (int, error) {
+	query := `
+		SELECT COUNT(*)
+		FROM comments c
+		WHERE c.post_id = ?;
+	`
+
+	var total int
+
+	err := r.db.QueryRowContext(ctx, query, options.PostID).Scan(&total) // returns a single row
+	if err != nil {
+		return 0, fmt.Errorf("count post comments: %w", err)
+	}
+
+	return total, nil
 }

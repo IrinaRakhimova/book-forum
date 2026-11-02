@@ -48,17 +48,18 @@ func (s *PostService) Delete(ctx context.Context, id, userID int64, force bool) 
 	return s.repo.Delete(ctx, id, userID, force)
 }
 
-func (s *PostService) SearchByTitle(ctx context.Context, title string, page, size int) ([]models.Post, models.Pagination, error) {
-	total, err := s.repo.CountByTitle(ctx, title)
+func (s *PostService) GetPostComments(ctx context.Context, options models.CommentListOptions) ([]models.Comment, models.Pagination, error) {
+	comments, err := s.repo.GetPostComments(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	posts, err := s.repo.GetByTitle(ctx, title, page, size)
+	total, err := s.repo.CountPostComments(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	pagination := models.NewPagination(page, size, total)
-	return posts, pagination, nil
+	pagination := models.NewPagination(options.Page, options.Size, total)
+
+	return comments, pagination, nil
 }

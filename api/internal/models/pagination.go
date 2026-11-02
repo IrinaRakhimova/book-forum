@@ -23,7 +23,7 @@ func NewPagination(page, size, total int) Pagination {
 }
 
 type PaginationJSONData interface {
-	Post
+	Post | Comment
 }
 
 type PaginatedResponse[T PaginationJSONData] struct {

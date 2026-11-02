@@ -10,20 +10,20 @@ import (
 	"forum/internal/models"
 )
 
-// func (r *PostRepository) postExists(ctx context.Context, id int64) error {
-// 	query := `SELECT id FROM posts WHERE id = ?;`
+func (r *PostRepository) postExists(ctx context.Context, id int64) error {
+	query := `SELECT id FROM posts WHERE id = ?;`
 
-// 	var postID int64
-// 	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
-// 	if err != nil {
-// 		if errors.Is(err, sql.ErrNoRows) {
-// 			return errs.ErrPostNotFound
-// 		}
-// 		return err
-// 	}
+	var postID int64
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errs.ErrPostNotFound
+		}
+		return err
+	}
 
-// 	return nil
-// }
+	return nil
+}
 
 func (r *PostRepository) postExistsTx(ctx context.Context, tx *sql.Tx, id int64) error {
 	query := `SELECT id FROM posts WHERE id = ?;`
@@ -203,7 +203,6 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 	}
 	comments, err := r.getCommentsByPostID(ctx, id)
 	if err != nil {
-		fmt.Println("44444")
 		return models.PostDetails{}, err
 	}
 
@@ -348,7 +347,7 @@ func (r *PostRepository) replacePostCategories(ctx context.Context, tx *sql.Tx, 
 	return r.insertPostCategories(ctx, tx, postID, categoryIDs)
 }
 
-func buildPostOrderBy(sort models.PostSort) (string, error) {
+func buildPostOrderBy(sort models.SortOptions) (string, error) {
 	var field string
 
 	switch sort.Field {
@@ -359,10 +358,19 @@ func buildPostOrderBy(sort models.PostSort) (string, error) {
 		field = "p.id"
 
 	case "like_count":
-		field = `(SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)`
+		field = `(
+			SELECT COUNT(*) 
+			FROM post_reactions pr 
+			WHERE pr.post_id = p.id
+				AND pr.is_like = 1
+		)`
 
 	case "comment_count":
-		field = `(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id)`
+		field = `(
+			SELECT COUNT(*) 
+			FROM comments c 
+			WHERE c.post_id = p.id
+		)`
 
 	default:
 		return "", fmt.Errorf("unsupported post sort field: %q", sort.Field)
@@ -427,4 +435,110 @@ func buildPostWhere(options models.PostListOptions) (string, []any) {
 	}
 
 	return "WHERE " + strings.Join(conditions, " AND "), args
+}
+
+func buildCommentOrderBy(sort models.SortOptions) (string, error) {
+	var field string
+
+	switch sort.Field {
+	case "", "created_at":
+		field = "c.created_at"
+
+	case "id":
+		field = "c.id"
+
+	case "like_count":
+		field = `(
+			SELECT COUNT(*) 
+			FROM comment_reactions cr 
+			WHERE cr.comment_id = c.id 
+				AND cr.is_like = 1
+		)`
+
+	case "comment_count":
+		field = `(
+			SELECT COUNT(*) 
+			FROM comments replies
+			WHERE replies.parent_comment_id = c.id
+		)`
+
+	default:
+		return "", fmt.Errorf("unsupported comment sort field: %q", sort.Field)
+	}
+
+	var order string
+
+	switch sort.Order {
+	case "", "desc":
+		order = "DESC"
+
+	case "asc":
+		order = "ASC"
+
+	default:
+		return "", fmt.Errorf("unsupported comment sort order: %q", sort.Order)
+	}
+
+	orderBy := field + " " + order
+
+	if field != "c.id" {
+		orderBy += ", c.id " + order
+	}
+
+	return orderBy, nil
+}
+
+func (r *PostRepository) loadCommentRelations(ctx context.Context, comment *models.Comment) error {
+	likeCount, dislikeCount, err := r.getReactionCountsByCommentID(ctx, comment.ID)
+	if err != nil {
+		return err
+	}
+
+	commentCount, err := r.getCommentCountByCommentID(ctx, comment.ID)
+	if err != nil {
+		return err
+	}
+
+	comment.LikeCount = likeCount
+	comment.DislikeCount = dislikeCount
+	comment.CommentCount = commentCount
+
+	return nil
+}
+
+func (r *PostRepository) getReactionCountsByCommentID(ctx context.Context, commentID int64) (int, int, error) {
+	query := `
+		SELECT 
+			COUNT(CASE WHEN is_like = 1 THEN 1 END),
+			COUNT(CASE WHEN is_like = 0 THEN 1 END)
+		FROM comment_reactions
+		WHERE comment_id = ?;
+	`
+
+	var likes int
+	var dislikes int
+
+	err := r.db.QueryRowContext(ctx, query, commentID).Scan(&likes, &dislikes) // returns a single row
+	if err != nil {
+		return 0, 0, fmt.Errorf("count comment reactions: %w", err)
+	}
+
+	return likes, dislikes, nil
+}
+
+func (r *PostRepository) getCommentCountByCommentID(ctx context.Context, commentID int64) (int, error) {
+	query := `
+		SELECT COUNT(*) 
+		FROM comments 
+		WHERE parent_comment_id = ?;
+	`
+
+	var total int
+
+	err := r.db.QueryRowContext(ctx, query, commentID).Scan(&total)
+	if err != nil {
+		return 0, err
+	}
+
+	return total, nil
 }
