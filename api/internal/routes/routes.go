@@ -61,6 +61,17 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler, c
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+	mux.HandleFunc("/api/posts/{id}/reaction", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPut:
+			postHandler.SetReaction(w, r)
+		case http.MethodDelete:
+			postHandler.DeleteReaction(w, r)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
 	mux.HandleFunc("/api/comments", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost:
@@ -77,6 +88,16 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler, c
 			commentHandler.Update(w, r)
 		case http.MethodDelete:
 			commentHandler.Delete(w, r)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/comments/{id}/reaction", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPut:
+			commentHandler.SetReaction(w, r)
+		case http.MethodDelete:
+			commentHandler.DeleteReaction(w, r)
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}

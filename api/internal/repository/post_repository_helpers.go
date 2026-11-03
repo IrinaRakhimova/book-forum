@@ -133,15 +133,44 @@ func (r *PostRepository) getCommentCountByPostID(ctx context.Context, postID int
 
 func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (models.PostDetails, error) {
 	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts 
-		WHERE id = ?;
+		SELECT 
+			p.id, 
+			p.user_id, 
+			p.title, 
+			p.content, 
+			p.is_deleted, 
+			p.created_at, 
+			p.updated_at, 
+			p.deleted_at,
+			(
+				SELECT COUNT(*)
+				FROM post_reactions
+				WHERE post_id = p.id AND is_like = 1
+			) AS likes_count,
+			(
+				SELECT COUNT(*)
+				FROM post_reactions
+				WHERE post_id = p.id AND is_like = 0
+			) AS dislikes_count
+		FROM posts AS p
+		WHERE p.id = ?;
 	`
 
 	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.PostDetails{}
 
-	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
+	err := row.Scan(
+		&post.ID, 
+		&post.UserID, 
+		&post.Title, 
+		&post.Content, 
+		&post.IsDeleted, 
+		&post.CreatedAt, 
+		&post.UpdatedAt, 
+		&post.DeletedAt,
+		&post.LikeCount,
+		&post.DislikeCount,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.PostDetails{}, errs.ErrPostNotFound
