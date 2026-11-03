@@ -1,0 +1,481 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "ForumDatabaseAPI",
+    "version": "1.0.0",
+    "description": ""
+  },
+  "servers": [
+    {
+      "url": "{{baseUrl}}"
+    }
+  ],
+  "paths": {
+    "/api/posts": {
+      "post": {
+        "summary": "Create post",
+        "responses": {},
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "category_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "title": "How to test a Go HTTP handler?",
+                "content": "How can I test creating a post with multiple categories?",
+                "category_ids": [
+                  2,
+                  6,
+                  8
+                ]
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Get all posts",
+        "responses": {},
+        "tags": [
+          "posts"
+        ]
+      }
+    },
+    "/api/posts/1": {
+      "get": {
+        "summary": "Get post by ID",
+        "responses": {},
+        "tags": [
+          "posts"
+        ]
+      }
+    },
+    "/api/posts/15": {
+      "patch": {
+        "summary": "Update post",
+        "responses": {},
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "category_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "title": "Test",
+                "content": "Testing...",
+                "category_ids": [
+                  8
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete post",
+        "responses": {},
+        "tags": [
+          "posts"
+        ]
+      }
+    },
+    "/api/posts/1/comments": {
+      "get": {
+        "summary": "Get post comments",
+        "responses": {},
+        "tags": [
+          "posts"
+        ]
+      },
+      "post": {
+        "summary": "Create comment",
+        "responses": {},
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  },
+                  "parent_comment_id": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "example": {
+                "content": "Agreed! This separation also makes it easier to test business logic without an HTTP server or a real database.",
+                "parent_comment_id": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/posts/2/comments": {
+      "get": {
+        "summary": "Get post comments (+sort by created_at)",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "created_at"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "desc"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          }
+        ],
+        "responses": {},
+        "tags": [
+          "posts"
+        ]
+      }
+    },
+    "/api/posts/1/reaction": {
+      "put": {
+        "summary": "Reaction (like)",
+        "responses": {},
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "is_like": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "is_like": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Reaction (like)",
+        "responses": {},
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "is_like": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "is_like": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register": {
+      "post": {
+        "summary": "Register user",
+        "responses": {},
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/login": {
+      "post": {
+        "summary": "Login",
+        "responses": {},
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/logout": {
+      "post": {
+        "summary": "Logout",
+        "responses": {},
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "summary": "Me",
+        "responses": {},
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/comments": {
+      "post": {
+        "summary": "Create comment",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "post_id": {
+                    "type": "integer"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "parent_comment_id": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "example": {
+                "post_id": 1,
+                "content": "TEST CONTENT",
+                "parent_comment_id": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/1": {
+      "get": {
+        "summary": "Get comment",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ]
+      }
+    },
+    "/api/comments/17": {
+      "patch": {
+        "summary": "Update comment",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "content": "No way!"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete comment",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ]
+      }
+    },
+    "/api/comments/1/reaction": {
+      "put": {
+        "summary": "Reaction (like)",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "is_like": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "is_like": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Reaction (like)",
+        "responses": {},
+        "tags": [
+          "Comments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "is_like": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "is_like": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/posts/99999": {
+      "get": {
+        "summary": "Get post by ID (invalid postID)",
+        "responses": {},
+        "tags": [
+          "posts (negative tests)"
+        ]
+      }
+    },
+    "/api/posts/6": {
+      "patch": {
+        "summary": "Update post (no fields provided)",
+        "responses": {},
+        "tags": [
+          "posts (negative tests)"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/posts/999999/comments": {
+      "get": {
+        "summary": "Get post comments (invalid postID)",
+        "responses": {},
+        "tags": [
+          "posts (negative tests)"
+        ]
+      }
+    },
+    "/api/posts/99999/comments": {
+      "post": {
+        "summary": "Create comment (invalid postID)",
+        "responses": {},
+        "tags": [
+          "posts (negative tests)"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "parent_comment_id": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "example": {
+                "user_id": 2,
+                "content": "Agreed! This separation also makes it easier to test business logic without an HTTP server or a real database.",
+                "parent_comment_id": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
