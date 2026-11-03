@@ -117,3 +117,14 @@ ON comments (
     content
 )
 WHERE is_deleted = 0;
+
+INSERT INTO categories (name) VALUES
+    ('General'),
+    ('Go'),
+    ('Web Development'),
+    ('Databases'),
+    ('Frontend'),
+    ('Backend'),
+    ('Docker'),
+    ('Help')
+ON CONFLICT (name) DO NOTHING;
