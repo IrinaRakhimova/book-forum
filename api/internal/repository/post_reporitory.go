@@ -85,12 +85,12 @@ func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOpti
 	}
 
 	where, args := buildPostWhere(options)
-	
+
 	orderBy, err := buildPostOrderBy(options.Sort)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	offset := options.Page * options.Size
 
 	query := `
@@ -123,13 +123,13 @@ func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOpti
 		var post models.Post
 
 		err := rows.Scan(
-			&post.ID, 
-			&post.UserID, 
-			&post.Title, 
-			&post.Content, 
-			&post.IsDeleted, 
-			&post.CreatedAt, 
-			&post.UpdatedAt, 
+			&post.ID,
+			&post.UserID,
+			&post.Title,
+			&post.Content,
+			&post.IsDeleted,
+			&post.CreatedAt,
+			&post.UpdatedAt,
 			&post.DeletedAt,
 		)
 		if err != nil {
@@ -208,7 +208,6 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 
 		_, err := tx.ExecContext(ctx, query, post.Title, post.Content, id)
 		if err != nil {
-			fmt.Println(err)
 			return models.Post{}, err
 		}
 	}
@@ -229,22 +228,9 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 	return r.getPostByID(ctx, id)
 }
 
-func (r *PostRepository) Delete(ctx context.Context, id, userID int64, force bool) error {
-	post, err := r.getPostByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if userID <= 0 || post.UserID != userID {
+func (r *PostRepository) Delete(ctx context.Context, id, userID int64) error {
+	if userID <= 0 {
 		return errs.ErrPostDeleteForbidden
-	}
-
-	if !force && (len(post.CategoryIDs) > 0) {
-		return errs.RelationDeleteError{
-			Message: fmt.Sprintf(
-				"cannot delete post '%s' because it has %d associated categories",
-				post.Title, len(post.CategoryIDs),
-			),
-		}
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -253,78 +239,51 @@ func (r *PostRepository) Delete(ctx context.Context, id, userID int64, force boo
 	}
 	defer tx.Rollback()
 
-	if force {
-		if _, err = tx.ExecContext(ctx, `DELETE FROM post_categories WHERE post_id = ?;`, id); err != nil {
-			return err
-		}
-	}
+	var ownerID int64
 
-	query := `DELETE FROM posts WHERE id = ? AND user_id = ?;`
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT user_id FROM posts WHERE id = ?;`,
+		id,
+	).Scan(&ownerID)
 
-	result, err := tx.ExecContext(ctx, query, id, userID)
-	if err != nil {
-		return err
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-
-	if rowsAffected == 0 {
+	if errors.Is(err, sql.ErrNoRows) {
 		return errs.ErrPostNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	if ownerID != userID {
+		return errs.ErrPostDeleteForbidden
+	}
+
+	query := `
+		UPDATE posts
+		SET
+			is_deleted = 1,
+			deleted_at = CURRENT_TIMESTAMP,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE id = ?
+			AND user_id = ?
+			AND is_deleted = 0;
+	`
+
+	_, err = tx.ExecContext(ctx, query, id, userID)
+	if err != nil {
+		return err
 	}
 
 	return tx.Commit()
 }
 
-func (r *PostRepository) GetByTitle(ctx context.Context, title string, page, size int) ([]models.Post, error) {
-	offset := page * size
-
-	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts 
-		WHERE title LIKE ? 
-		ORDER BY id
-		LIMIT ? OFFSET ?;
-	`
-	// Wrap the title search term with wildcards for partial matching.
-	searchPattern := "%" + title + "%"
-
-	rows, err := r.db.QueryContext(ctx, query, searchPattern, size, offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	posts := make([]models.Post, 0)
-
-	for rows.Next() {
-		var post models.Post
-
-		if err := rows.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt); err != nil {
-			return nil, err
-		}
-		if err := r.loadPostRelations(ctx, &post); err != nil {
-			return nil, err
-		}
-		posts = append(posts, post)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return posts, rows.Err()
-}
-
 func (r *PostRepository) CountAll(ctx context.Context, options models.PostListOptions) (int, error) {
 	where, args := buildPostWhere(options)
-	
+
 	query := `
 		SELECT COUNT(*)
 		FROM posts p
-		` + where +`;
+		` + where + `;
 	`
 
 	var total int

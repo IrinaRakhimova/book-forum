@@ -249,6 +249,7 @@ INSERT OR IGNORE INTO comments (
     id,
     post_id,
     user_id,
+    parent_comment_id,
     content,
     created_at,
     updated_at
@@ -257,6 +258,7 @@ INSERT OR IGNORE INTO comments (
         1,
         1,
         2,
+        NULL,
         'I usually keep handlers thin and move database logic into repositories. Templates can stay in a separate templates directory.',
         '2026-09-01 12:15:00',
         NULL
@@ -265,6 +267,7 @@ INSERT OR IGNORE INTO comments (
         2,
         1,
         3,
+        NULL,
         'For a small project, do not overcomplicate it. handlers, models, templates and static folders are enough.',
         '2026-09-01 12:25:00',
         NULL
@@ -273,6 +276,7 @@ INSERT OR IGNORE INTO comments (
         3,
         2,
         1,
+        NULL,
         'In SQLite you need to enable foreign keys with PRAGMA foreign_keys = ON for each connection.',
         '2026-09-01 13:40:00',
         NULL
@@ -281,6 +285,7 @@ INSERT OR IGNORE INTO comments (
         4,
         2,
         4,
+        NULL,
         'Also check that your tables were created with ON DELETE CASCADE before inserting data.',
         '2026-09-01 14:00:00',
         NULL
@@ -289,6 +294,7 @@ INSERT OR IGNORE INTO comments (
         5,
         3,
         1,
+        NULL,
         'For the first version, normal POST forms are totally fine. JavaScript can be added later for better UX.',
         '2026-09-02 10:00:00',
         NULL
@@ -297,6 +303,7 @@ INSERT OR IGNORE INTO comments (
         6,
         3,
         2,
+        NULL,
         'I agree. Server-side rendered pages are enough for this type of project.',
         '2026-09-02 10:12:00',
         NULL
@@ -305,6 +312,7 @@ INSERT OR IGNORE INTO comments (
         7,
         4,
         3,
+        NULL,
         'Use a multi-stage Docker build if you want a smaller final image.',
         '2026-09-02 15:40:00',
         NULL
@@ -313,6 +321,7 @@ INSERT OR IGNORE INTO comments (
         8,
         5,
         1,
+        NULL,
         'Backend validation is required. Frontend validation is only for convenience.',
         '2026-09-03 10:45:00',
         NULL
@@ -321,6 +330,7 @@ INSERT OR IGNORE INTO comments (
         9,
         5,
         2,
+        NULL,
         'You should also hash passwords and never store plain text passwords.',
         '2026-09-03 10:50:00',
         NULL
@@ -329,6 +339,7 @@ INSERT OR IGNORE INTO comments (
         10,
         6,
         4,
+        NULL,
         'Handlers should parse requests and responses. Services should contain business logic. Repositories should work with the database.',
         '2026-09-04 17:40:00',
         NULL
@@ -337,8 +348,54 @@ INSERT OR IGNORE INTO comments (
         11,
         6,
         1,
+        NULL,
         'For a small forum, you can start simple and split layers later if the code grows.',
         '2026-09-04 18:00:00',
+        NULL
+    ),
+    (
+        12,
+        1,
+        1,
+        1,
+        'Thanks! Should validation also be moved into a service?',
+        '2026-09-01 12:35:00',
+        NULL
+    ),
+    (
+        13,
+        1,
+        2,
+        12,
+        'Yes, business validation belongs in the service layer.',
+        '2026-09-01 12:40:00',
+        NULL
+    ),
+    (
+        14,
+        1,
+        4,
+        1,
+        'This structure also makes repository testing easier.',
+        '2026-09-01 12:50:00',
+        NULL
+    ),
+    (
+        15,
+        1,
+        1,
+        2,
+        'Agreed, I will start with a simple structure.',
+        '2026-09-01 13:00:00',
+        NULL
+    ),
+    (
+        16,
+        2,
+        2,
+        3,
+        'Enabling foreign keys for each connection solved my issue.',
+        '2026-09-01 14:05:00',
         NULL
     );
 

@@ -5,57 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"forum/internal/errs"
 	"forum/internal/models"
+	"strings"
 )
-
-// func (r *PostRepository) postExists(ctx context.Context, id int64) error {
-// 	query := `SELECT id FROM posts WHERE id = ?;`
-
-// 	var postID int64
-// 	err := r.db.QueryRowContext(ctx, query, id).Scan(&postID)
-// 	if err != nil {
-// 		if errors.Is(err, sql.ErrNoRows) {
-// 			return errs.ErrPostNotFound
-// 		}
-// 		return err
-// 	}
-
-// 	return nil
-// }
-
-func (r *PostRepository) postExistsTx(ctx context.Context, tx *sql.Tx, id int64) error {
-	query := `SELECT id FROM posts WHERE id = ?;`
-
-	var postID int64
-
-	err := tx.QueryRowContext(ctx, query, id).Scan(&postID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errs.ErrPostNotFound
-		}
-		return err
-	}
-
-	return nil
-}
-
-func (r *PostRepository) postExistsAndNotDeletedTx(ctx context.Context, tx *sql.Tx, id int64) error {
-	query := `SELECT id FROM posts WHERE id = ? AND is_deleted = 0;`
-
-	var postID int64
-
-	err := tx.QueryRowContext(ctx, query, id).Scan(&postID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return errs.ErrPostNotFound
-		}
-		return err
-	}
-
-	return nil
-}
 
 func (r *PostRepository) getPostByID(ctx context.Context, id int64) (models.Post, error) {
 	query := `
@@ -64,7 +17,7 @@ func (r *PostRepository) getPostByID(ctx context.Context, id int64) (models.Post
 		WHERE id = ?;
 	`
 
-	row := r.db.QueryRowContext(ctx, query, id) // returns a single row
+	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.Post{}
 
 	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
@@ -115,7 +68,7 @@ func (r *PostRepository) getCategoryIDsByPostID(ctx context.Context, postID int6
 		WHERE post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +106,7 @@ func (r *PostRepository) getReactionCountsByPostID(ctx context.Context, postID i
 	var likes int
 	var dislikes int
 
-	err := r.db.QueryRowContext(ctx, query, postID).Scan(&likes, &dislikes) // returns a single row
+	err := r.db.QueryRowContext(ctx, query, postID).Scan(&likes, &dislikes)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -180,15 +133,44 @@ func (r *PostRepository) getCommentCountByPostID(ctx context.Context, postID int
 
 func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (models.PostDetails, error) {
 	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts 
-		WHERE id = ?;
+		SELECT 
+			p.id, 
+			p.user_id, 
+			p.title, 
+			p.content, 
+			p.is_deleted, 
+			p.created_at, 
+			p.updated_at, 
+			p.deleted_at,
+			(
+				SELECT COUNT(*)
+				FROM post_reactions
+				WHERE post_id = p.id AND is_like = 1
+			) AS likes_count,
+			(
+				SELECT COUNT(*)
+				FROM post_reactions
+				WHERE post_id = p.id AND is_like = 0
+			) AS dislikes_count
+		FROM posts AS p
+		WHERE p.id = ?;
 	`
 
-	row := r.db.QueryRowContext(ctx, query, id) // returns a single row
+	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.PostDetails{}
 
-	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
+	err := row.Scan(
+		&post.ID, 
+		&post.UserID, 
+		&post.Title, 
+		&post.Content, 
+		&post.IsDeleted, 
+		&post.CreatedAt, 
+		&post.UpdatedAt, 
+		&post.DeletedAt,
+		&post.LikeCount,
+		&post.DislikeCount,
+	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.PostDetails{}, errs.ErrPostNotFound
@@ -203,7 +185,6 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 	}
 	comments, err := r.getCommentsByPostID(ctx, id)
 	if err != nil {
-		fmt.Println("44444")
 		return models.PostDetails{}, err
 	}
 
@@ -221,7 +202,7 @@ func (r *PostRepository) getCategoriesByPostID(ctx context.Context, postID int64
 		WHERE pc.post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +235,7 @@ func (r *PostRepository) getCommentsByPostID(ctx context.Context, postID int64) 
 		WHERE c.post_id = ?;
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, postID) // returns a set of rows
+	rows, err := r.db.QueryContext(ctx, query, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +290,6 @@ func validateRelationIDs(ctx context.Context, tx *sql.Tx, queryTemplate string, 
 }
 
 func (r *PostRepository) insertPostRelations(ctx context.Context, tx *sql.Tx, postID int64, categoryIDs []int64) error {
-	// Add links between the post and its categories.
 	err := r.insertPostCategories(ctx, tx, postID, categoryIDs)
 	if err != nil {
 		return err
@@ -344,11 +324,10 @@ func (r *PostRepository) replacePostCategories(ctx context.Context, tx *sql.Tx, 
 		return err
 	}
 
-	// Add new links between the post and its actors.
 	return r.insertPostCategories(ctx, tx, postID, categoryIDs)
 }
 
-func buildPostOrderBy(sort models.PostSort) (string, error) {
+func buildPostOrderBy(sort models.SortOptions) (string, error) {
 	var field string
 
 	switch sort.Field {
@@ -359,10 +338,19 @@ func buildPostOrderBy(sort models.PostSort) (string, error) {
 		field = "p.id"
 
 	case "like_count":
-		field = `(SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id)`
+		field = `(
+			SELECT COUNT(*) 
+			FROM post_reactions pr 
+			WHERE pr.post_id = p.id
+				AND pr.is_like = 1
+		)`
 
 	case "comment_count":
-		field = `(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id)`
+		field = `(
+			SELECT COUNT(*) 
+			FROM comments c 
+			WHERE c.post_id = p.id
+		)`
 
 	default:
 		return "", fmt.Errorf("unsupported post sort field: %q", sort.Field)
@@ -399,6 +387,19 @@ func buildPostWhere(options models.PostListOptions) (string, []any) {
 		args = append(args, options.UserID)
 	}
 
+	if options.LikedByUserID != 0 {
+		conditions = append(conditions, `
+			EXISTS (
+				SELECT 1
+				FROM post_reactions pr
+				WHERE pr.post_id = p.id
+				  AND pr.user_id = ?
+				  AND pr.is_like = 1
+			)
+		`)
+		args = append(args, options.LikedByUserID)
+	}
+
 	if options.Search != "" {
 		conditions = append(conditions, "p.title LIKE ?")
 		args = append(args, "%"+options.Search+"%")
@@ -427,4 +428,55 @@ func buildPostWhere(options models.PostListOptions) (string, []any) {
 	}
 
 	return "WHERE " + strings.Join(conditions, " AND "), args
+}
+
+func buildCommentOrderBy(sort models.SortOptions) (string, error) {
+	var field string
+
+	switch sort.Field {
+	case "", "created_at":
+		field = "c.created_at"
+
+	case "id":
+		field = "c.id"
+
+	case "like_count":
+		field = `(
+			SELECT COUNT(*) 
+			FROM comment_reactions cr 
+			WHERE cr.comment_id = c.id 
+				AND cr.is_like = 1
+		)`
+
+	case "comment_count":
+		field = `(
+			SELECT COUNT(*) 
+			FROM comments replies
+			WHERE replies.parent_comment_id = c.id
+		)`
+
+	default:
+		return "", fmt.Errorf("unsupported comment sort field: %q", sort.Field)
+	}
+
+	var order string
+
+	switch sort.Order {
+	case "", "desc":
+		order = "DESC"
+
+	case "asc":
+		order = "ASC"
+
+	default:
+		return "", fmt.Errorf("unsupported comment sort order: %q", sort.Order)
+	}
+
+	orderBy := field + " " + order
+
+	if field != "c.id" {
+		orderBy += ", c.id " + order
+	}
+
+	return orderBy, nil
 }

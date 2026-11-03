@@ -7,26 +7,28 @@ import (
 )
 
 type PostService struct {
-	repo *repository.PostRepository
+	postRepo    *repository.PostRepository
+	commentRepo *repository.CommentRepository
 }
 
-func NewPostService(repo *repository.PostRepository) *PostService {
+func NewPostService(postRepo *repository.PostRepository, commentRepo *repository.CommentRepository) *PostService {
 	return &PostService{
-		repo: repo,
+		postRepo:    postRepo,
+		commentRepo: commentRepo,
 	}
 }
 
 func (s *PostService) Create(ctx context.Context, post models.CreatePostRequest) (models.Post, error) {
-	return s.repo.Create(ctx, post)
+	return s.postRepo.Create(ctx, post)
 }
 
 func (s *PostService) GetAll(ctx context.Context, options models.PostListOptions) ([]models.Post, models.Pagination, error) {
-	posts, err := s.repo.GetAll(ctx, options)
+	posts, err := s.postRepo.GetAll(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	total, err := s.repo.CountAll(ctx, options)
+	total, err := s.postRepo.CountAll(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
@@ -37,28 +39,33 @@ func (s *PostService) GetAll(ctx context.Context, options models.PostListOptions
 }
 
 func (s *PostService) GetByID(ctx context.Context, id int64) (models.PostDetails, error) {
-	return s.repo.GetByID(ctx, id)
+	return s.postRepo.GetByID(ctx, id)
 }
 
 func (s *PostService) Update(ctx context.Context, post models.UpdatePostRequest, id, userID int64) (models.Post, error) {
-	return s.repo.Update(ctx, post, id, userID)
+	return s.postRepo.Update(ctx, post, id, userID)
 }
 
-func (s *PostService) Delete(ctx context.Context, id, userID int64, force bool) error {
-	return s.repo.Delete(ctx, id, userID, force)
+func (s *PostService) Delete(ctx context.Context, id, userID int64) error {
+	return s.postRepo.Delete(ctx, id, userID)
 }
 
-func (s *PostService) SearchByTitle(ctx context.Context, title string, page, size int) ([]models.Post, models.Pagination, error) {
-	total, err := s.repo.CountByTitle(ctx, title)
+func (s *PostService) GetPostComments(ctx context.Context, options models.CommentListOptions) ([]models.Comment, models.Pagination, error) {
+	comments, err := s.commentRepo.GetByPostID(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	posts, err := s.repo.GetByTitle(ctx, title, page, size)
+	total, err := s.commentRepo.CountByPostID(ctx, options)
 	if err != nil {
 		return nil, models.Pagination{}, err
 	}
 
-	pagination := models.NewPagination(page, size, total)
-	return posts, pagination, nil
+	pagination := models.NewPagination(options.Page, options.Size, total)
+
+	return comments, pagination, nil
+}
+
+func (s *PostService) CreatePostComment(ctx context.Context, comment models.CreateCommentRequest) (models.Comment, error) {
+	return s.commentRepo.Create(ctx, comment)
 }
