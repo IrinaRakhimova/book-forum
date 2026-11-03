@@ -325,42 +325,77 @@ func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCom
 	return r.GetByID(ctx, commentID)
 }
 
-func (r *CommentRepository) Delete(ctx context.Context, id, userID int64) error {
-	comment, err := r.GetByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if userID <= 0 || comment.UserID != userID {
-		return errs.ErrCommentDeleteForbidden
-	}
-
+func (r *CommentRepository) Delete(ctx context.Context, commentID, userID int64) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	query := `
-		UPDATE comments
-		SET
-			is_deleted = 1,
-			deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP),
-			updated_at = COALESCE(updated_at, CURRENT_TIMESTAMP)
-		WHERE id = ? AND user_id = ?;
-	`
+	var ownerID int64
 
-	result, err := tx.ExecContext(ctx, query, id, userID)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT user_id FROM comments WHERE id = ?`,
+		commentID,
+	).Scan(&ownerID)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errs.ErrCommentNotFound
+		}
 		return err
 	}
 
-	rowsAffected, err := result.RowsAffected()
+	if userID <= 0 || ownerID != userID {
+		return errs.ErrCommentDeleteForbidden
+	}
+
+	// Count all direct children, including those that have been soft-deleted
+	var childCount int
+
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT COUNT(*) FROM comments WHERE parent_comment_id = ?`,
+		commentID,
+	).Scan(&childCount)
 	if err != nil {
 		return err
 	}
+	
+	if childCount > 0 {
+		query := `
+			UPDATE comments
+			SET
+				is_deleted = 1,
+				deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP),
+				updated_at = CURRENT_TIMESTAMP
+			WHERE id = ? AND is_deleted = 0;
+		`
+	
+		_, err := tx.ExecContext(ctx, query, commentID)
+		if err != nil {
+			return err
+		}
+	} else {
+		// First, remove reactions to the comment
+		_, err = tx.ExecContext(
+			ctx,
+			`DELETE FROM comment_reactions WHERE comment_id = ?`,
+			commentID,
+		)
+		if err != nil {
+			return err
+		}
 
-	if rowsAffected == 0 {
-		return errs.ErrCommentNotFound
+		// Delete the comment itself
+		_, err = tx.ExecContext(
+			ctx,
+			`DELETE FROM comments WHERE id = ?`,
+			commentID,
+		)
+		if err != nil {
+			return err
+		}
 	}
 
 	return tx.Commit()

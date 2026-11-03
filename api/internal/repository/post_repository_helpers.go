@@ -387,6 +387,19 @@ func buildPostWhere(options models.PostListOptions) (string, []any) {
 		args = append(args, options.UserID)
 	}
 
+	if options.LikedByUserID != 0 {
+		conditions = append(conditions, `
+			EXISTS (
+				SELECT 1
+				FROM post_reactions pr
+				WHERE pr.post_id = p.id
+				  AND pr.user_id = ?
+				  AND pr.is_like = 1
+			)
+		`)
+		args = append(args, options.LikedByUserID)
+	}
+
 	if options.Search != "" {
 		conditions = append(conditions, "p.title LIKE ?")
 		args = append(args, "%"+options.Search+"%")

@@ -90,11 +90,54 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
+	filter := query.Get("filter")
+	userIDParam := query.Get("user_id")
 	categoryIDsStr := query["category"]
-	userID := query.Get("user_id")
 	search := strings.TrimSpace(query.Get("title"))
 	sortField := query.Get("sort")
 	sortOrder := strings.ToLower(query.Get("order"))
+
+	switch filter {
+	case "", "all":
+		// Preserve the existing public filter by post author
+		if userIDParam != "" {
+			id, ok := parseID(w, userIDParam, "invalid user id")
+			if !ok {
+				return
+			}
+
+			options.UserID = id
+		}
+
+	case "mine", "liked":
+		currentUserID, ok := authenticatedUserID(w, r, h.authService)
+		if !ok {
+			return
+		}
+
+		if query.Has("user_id") {
+			writeError(
+				w,
+				http.StatusBadRequest,
+				"user_id cannot be combined with filter=mine or filter=liked",
+			)
+			return
+		}
+
+		if filter == "mine" {
+			options.UserID = currentUserID
+		} else {
+			options.LikedByUserID = currentUserID
+		}
+
+	default:
+		writeError(
+			w,
+			http.StatusBadRequest,
+			"filter must be one of: all, mine, liked",
+		)
+		return
+	}
 
 	for _, v := range categoryIDsStr {
 		id, ok := parseID(w, v, "invalid category id")
@@ -105,20 +148,9 @@ func (h *PostHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 		options.CategoryIDs = append(options.CategoryIDs, id)
 	}
 
-	if userID != "" {
-		id, ok := parseID(w, userID, "invalid user id")
-		if !ok {
-			return
-		}
-
-		options.UserID = id
-	}
-
-	if search != "" {
-		if utf8.RuneCountInString(search) > 30 {
-			writeError(w, http.StatusBadRequest, "title query parameter cannot be more than 30 characters")
-			return
-		}
+	if utf8.RuneCountInString(search) > 30 {
+		writeError(w, http.StatusBadRequest, "title query parameter cannot be more than 30 characters")
+		return
 	}
 
 	options.Search = search
