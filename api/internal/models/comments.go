@@ -27,12 +27,12 @@ type CommentDetails struct {
 	DeletedAt       *string   `json:"deleted_at"`
 	LikeCount       int       `json:"like_count"`
 	DislikeCount    int       `json:"dislike_count"`
-	Comments        []Comment `json:"comment_count"`
+	Comments        []Comment `json:"comments"`
 }
 
 type CreateCommentRequest struct {
 	PostID          int64  `json:"post_id" validate:"required,gt=0"`
-	UserID          int64  `json:"user_id,omitempty" validate:"required,gt=0"`
+	UserID          int64  `json:"-" validate:"required,gt=0"`
 	ParentCommentID *int64 `json:"parent_comment_id,omitempty" validate:"omitempty,gt=0"`
 	Content         string `json:"content" validate:"required,notblank,min=2,max=5000"`
 }

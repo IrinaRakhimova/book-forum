@@ -120,13 +120,13 @@ func (h *CommentHandler) Update(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
-	updatedPost, err := h.service.Update(ctx, req, commentID, userID)
+	updatedComment, err := h.service.Update(ctx, req, commentID, userID)
 	if err != nil {
 		handleError(w, fmt.Errorf("failed to update comment: %w", err))
 		return
 	}
 
-	writeJSON(w, http.StatusOK, updatedPost)
+	writeJSON(w, http.StatusOK, updatedComment)
 }
 
 func (h *CommentHandler) Delete(w http.ResponseWriter, r *http.Request) {

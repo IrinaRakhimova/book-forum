@@ -16,6 +16,14 @@ func NewRouter(h Handlers) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	RegisterPostRoutes(mux, h.Post, h.Comment)
+	RegisterAuthRoutes(mux, h.Auth)
+
+	mux.HandleFunc("GET /api/me", h.Profile.GetMe)
+
+	csrfProtection := http.NewCrossOriginProtection()
+
+	mux.Handle("POST /api/me/avatar", csrfProtection.Handler(http.HandlerFunc(h.Profile.UploadAvatar)))
+	mux.HandleFunc("GET /avatars/{filename}", h.Profile.GetAvatar)
 
 	return mux
 }
@@ -73,4 +81,10 @@ func RegisterPostRoutes(mux *http.ServeMux, postHandler *handlers.PostHandler, c
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+}
+
+func RegisterAuthRoutes(mux *http.ServeMux, authHandler *handlers.AuthHandler) {
+	mux.HandleFunc("/register", authHandler.Register)
+	mux.HandleFunc("/login", authHandler.Login)
+	mux.HandleFunc("/logout", authHandler.Logout)
 }
