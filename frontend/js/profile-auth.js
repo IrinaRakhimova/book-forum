@@ -1191,7 +1191,7 @@ function renderHeader() {
       <button onclick="openMessagesModal()" title="Private Messages" class="relative px-3 py-2 rounded-md bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold flex items-center gap-1.5 transition">
         <i data-lucide="mail" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">Messages</span>
-        ${unreadCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unread}</span>` : ""}
+        ${unreadCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unreadCount}</span>` : ""}
       </button>
 
       <button onclick="openProfile('${currentUser.username}')" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold transition">
