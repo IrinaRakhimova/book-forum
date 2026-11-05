@@ -1,6 +1,3 @@
-// ==========================================
-// PART 6: PROFILE, AVATAR UPLOAD (OWASP), STICKY NOTES, DMS & BOOTSTRAP
-// ==========================================
 async function openProfile(username, defaultTab = "posts") {
   currentProfileUser = username;
   document.getElementById("forumView").classList.add("hidden");
@@ -10,19 +7,24 @@ async function openProfile(username, defaultTab = "posts") {
     if (feedEl) feedEl.innerHTML = "";
   if (screenInd) screenInd.textContent = "SCREEN 3: MEMBER PROFILE & ARCHIVE";
 
-  const isViewingSelf = Boolean(currentUser && currentUser.username === username);
+  const targetUN = username.trim().toLowerCase();
+  const cachedAvatar = localStorage.getItem(`ll_avatar_${targetUN}`);
+  const cachedBio = localStorage.getItem(`ll_bio_${targetUN}`);
+  const cachedBook = localStorage.getItem(`ll_book_${targetUN}`);
+
+  const isViewingSelf = Boolean(currentUser && currentUser.username.trim().toLowerCase() === targetUN);
   const prof = memberDirectory[username] || {
     username,
     rank: isViewingSelf ? "Literary Lion" : "Club Member",
-    avatar: isViewingSelf ? currentUser.avatar : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
-    bio: isViewingSelf ? (currentUser.bio || "Passionate reader and member of the Literary Lions.") : "Member of the Literary Lions archive.",
-    currentBook: isViewingSelf ? (currentUser.currentBook || "Dune — Frank Herbert") : "Dune — Frank Herbert"
+    avatar: cachedAvatar || (isViewingSelf ? currentUser?.avatar : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80"),
+    bio: cachedBio || (isViewingSelf ? (currentUser?.bio || "Passionate reader and member of the Literary Lions.") : "Member of the Literary Lions archive."),
+    currentBook: cachedBook || (isViewingSelf ? (currentUser?.currentBook || "Dune — Frank Herbert") : "Dune — Frank Herbert")
   };
 
   if (isViewingSelf && currentUser) {
-    prof.avatar = currentUser.avatar;
-    prof.bio = currentUser.bio || prof.bio;
-    prof.currentBook = currentUser.currentBook || prof.currentBook;
+    prof.avatar = cachedAvatar || currentUser.avatar;
+    prof.bio = cachedBio || currentUser.bio || prof.bio;
+    prof.currentBook = cachedBook || currentUser.currentBook || prof.currentBook;
   }
 
   document.getElementById("profileAvatar").src = prof.avatar;
@@ -177,12 +179,12 @@ async function renderProfilePosts() {
   }
 
   const localMatches = [...localCreatedPosts, ...posts].filter(p => {
-    if (deletedPostIds.has(p.id)) return false;
-    if (isViewingSelf) {
-      return isPostOwnedByCurrentUser(p);
-    }
-    return p.username === currentProfileUser;
-  });
+      if (deletedPostIds.has(p.id)) return false;
+      if (isViewingSelf) {
+        return isPostOwnedByCurrentUser(p) || myCreatedPostIds.has(p.id);
+      }
+      return (p.username || "").trim().toLowerCase() === currentProfileUser.trim().toLowerCase();
+    });
 
   const combined = [...backendMinePosts, ...localMatches].filter(p => !deletedPostIds.has(p.id));
   const uniquePosts = Array.from(new Map(combined.map(p => [p.id, enrichPostObject(p)])).values());
@@ -625,6 +627,8 @@ function renderDmModal() {
   if (!privateMessagesStore[activeDmPartner]) {
     privateMessagesStore[activeDmPartner] = [];
   }
+
+  // Mark messages from the active partner as read
   privateMessagesStore[activeDmPartner].forEach(m => {
     if (m.from === activeDmPartner) m.read = true;
   });
@@ -633,14 +637,20 @@ function renderDmModal() {
   const allPartners = Array.from(new Set([activeDmPartner, ...Object.keys(privateMessagesStore)]));
 
   threadsList.innerHTML = allPartners.map(partner => {
-    const prof = memberDirectory[partner] || {
-      username: partner,
-      rank: "Club Member",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80"
-    };
-    const msgs = privateMessagesStore[partner] || [];
-    const lastMsg = msgs[msgs.length - 1];
-    const unread = msgs.filter(m => m.from === partner && !m.read).length;
+    const pLower = (partner || "").trim().toLowerCase();
+    const cachedAvatar = localStorage.getItem(`ll_avatar_${pLower}`);
+
+    // Fall back strictly to memberDirectory or default stock photo—NEVER current user's avatar
+    const directoryEntry = memberDirectory[partner] || {};
+    const partnerAvatar = cachedAvatar || directoryEntry.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
+    const partnerRank = directoryEntry.rank || "Club Member";
+
+    // Group messages bilaterally for preview/unread counting
+    const partnerMsgs = (privateMessagesStore[partner] || []).filter(m =>
+      m.from === partner || m.to === partner || m.from === "SELF"
+    );
+    const lastMsg = partnerMsgs[partnerMsgs.length - 1];
+    const unread = partnerMsgs.filter(m => m.from === partner && !m.read).length;
     const isActive = partner === activeDmPartner;
 
     return `
@@ -649,34 +659,34 @@ function renderDmModal() {
         onclick="selectDmConversation('${partner}')"
         class="w-full p-3 text-left flex items-center gap-2.5 transition ${isActive ? 'bg-apricot/65 font-semibold' : 'hover:bg-apricot/30'}"
       >
-        <img src="${prof.avatar}" alt="${escapeHtml(partner)}" class="w-9 h-9 rounded-full object-cover shrink-0" />
+        <img src="${partnerAvatar}" alt="${escapeHtml(partner)}" class="w-9 h-9 rounded-full object-cover shrink-0" />
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-plum truncate">@${escapeHtml(partner)}</span>
             ${unread > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unread}</span>` : ""}
           </div>
-          <p class="text-[11px] text-plum/65 truncate">${escapeHtml(lastMsg ? lastMsg.text : `Start a chat with @${partner}`)}</p>
+          <p class="text-[11px] text-plum/65 truncate">${escapeHtml(lastMsg ? (lastMsg.text || lastMsg.content) : `Start a chat with @${partner}`)}</p>
         </div>
       </button>
     `;
   }).join("");
 
-  const activeProf = memberDirectory[activeDmPartner] || {
-    username: activeDmPartner,
-    rank: "Literary Lion",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
-    currentBook: "Dune — Frank Herbert"
-  };
+  const activePLower = (activeDmPartner || "").trim().toLowerCase();
+  const cachedActiveAvatar = localStorage.getItem(`ll_avatar_${activePLower}`);
+  const activeDirectoryEntry = memberDirectory[activeDmPartner] || {};
+  const activeAvatar = cachedActiveAvatar || activeDirectoryEntry.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
+  const activeRank = activeDirectoryEntry.rank || "Literary Lion";
+  const activeBook = activeDirectoryEntry.currentBook || "Dune — Frank Herbert";
 
   headerEl.innerHTML = `
     <div class="flex items-center gap-2.5">
-      <img src="${activeProf.avatar}" alt="${escapeHtml(activeDmPartner)}" class="w-8 h-8 rounded-full object-cover" />
+      <img src="${activeAvatar}" alt="${escapeHtml(activeDmPartner)}" class="w-8 h-8 rounded-full object-cover" />
       <div>
         <div class="flex items-center gap-1.5">
           <span class="text-xs font-bold text-plum">@${escapeHtml(activeDmPartner)}</span>
-          <span class="px-2 py-0.2 rounded bg-apricot/70 text-plum text-[10px] font-semibold">${escapeHtml(activeProf.rank)}</span>
+          <span class="px-2 py-0.2 rounded bg-apricot/70 text-plum text-[10px] font-semibold">${escapeHtml(activeRank)}</span>
         </div>
-        <p class="text-[10px] text-plum/60">Currently Reading: ${escapeHtml(activeProf.currentBook || "Classic Literature")}</p>
+        <p class="text-[10px] text-plum/60">Currently Reading: ${escapeHtml(activeBook)}</p>
       </div>
     </div>
     <button
@@ -688,12 +698,16 @@ function renderDmModal() {
     </button>
   `;
 
-  const activeMsgs = privateMessagesStore[activeDmPartner] || [];
+  // Group messages bilaterally for the active thread view
+  const activeMsgs = (privateMessagesStore[activeDmPartner] || []).filter(m =>
+    m.from === activeDmPartner || m.to === activeDmPartner || m.from === "SELF"
+  );
+
   if (activeMsgs.length === 0) {
     messagesEl.innerHTML = `
       <div class="h-full flex flex-col items-center justify-center text-center p-6 text-plum/55">
         <p class="font-serif text-base text-plum mb-1">Begin correspondence with @${escapeHtml(activeDmPartner)}</p>
-        <p class="text-xs">Ask about "${escapeHtml(activeProf.currentBook || 'their reading shelf')}" or share a book recommendation.</p>
+        <p class="text-xs">Ask about "${escapeHtml(activeBook || 'their reading shelf')}" or share a book recommendation.</p>
       </div>
     `;
   } else {
@@ -702,9 +716,9 @@ function renderDmModal() {
       return `
         <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
           <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs leading-relaxed ${isMe ? 'bg-plum text-peach rounded-br-xs' : 'bg-apricot/60 text-plum rounded-bl-xs'}">
-            ${escapeHtml(m.text)}
+            ${escapeHtml(m.text || m.content)}
           </div>
-          <span class="text-[10px] text-plum/45 mt-1 px-1">${isMe ? 'You' : '@' + escapeHtml(m.from)} • ${escapeHtml(m.time)}</span>
+          <span class="text-[10px] text-plum/45 mt-1 px-1">${isMe ? 'You' : '@' + escapeHtml(m.from)} • ${escapeHtml(m.time || "Just now")}</span>
         </div>
       `;
     }).join("");
@@ -714,18 +728,21 @@ function renderDmModal() {
   lucide.createIcons();
 }
 
-function handleSendPrivateMessage(event) {
+async function handleSendPrivateMessage(event) {
   event.preventDefault();
   if (!currentUser) return;
 
   const input = document.getElementById("dmMessageInput");
-  const text = input.value.trim();
+  const text = input ? input.value.trim() : "";
   if (!text) return;
+
+  if (input) input.value = "";
 
   if (!privateMessagesStore[activeDmPartner]) {
     privateMessagesStore[activeDmPartner] = [];
   }
 
+  // Push user message locally
   privateMessagesStore[activeDmPartner].push({
     id: Date.now(),
     from: currentUser.username,
@@ -735,34 +752,20 @@ function handleSendPrivateMessage(event) {
     read: true
   });
 
-  input.value = "";
   savePrivateMessagesStore();
   renderDmModal();
 
-  const partnerSnapshot = activeDmPartner;
-  const prof = memberDirectory[partnerSnapshot];
-  setTimeout(() => {
-    const bookMention = prof?.currentBook || "this edition";
-    const replies = [
-      `That's a sharp observation! I was just annotating a passage in ${bookMention} that touches on the exact same theme.`,
-      `Completely agree. Feel free to check my public sticky notes on my profile—I pinned a quote from ${bookMention} earlier today!`,
-      `Fascinating point! We should start a dedicated thread on the main feed comparing ${bookMention} with your current reading list.`
-    ];
-    const replyText = replies[Math.floor(Math.random() * replies.length)];
-    privateMessagesStore[partnerSnapshot].push({
-      id: Date.now() + 1,
-      from: partnerSnapshot,
-      to: currentUser ? currentUser.username : "SELF",
-      text: replyText,
-      time: "Just now",
-      read: !document.getElementById("messagesModal").classList.contains("hidden") && activeDmPartner === partnerSnapshot
+  // Send to backend SQLite
+  try {
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: activeDmPartner, content: text })
     });
-    savePrivateMessagesStore();
-    if (!document.getElementById("messagesModal").classList.contains("hidden")) {
-      renderDmModal();
+    if (res.ok) {
+      await fetchBackendMessages();
     }
-    renderHeader();
-  }, 1200);
+  } catch (e) {}
 }
 
 // ==========================================
@@ -925,7 +928,8 @@ function applyUpdatedAvatar(newAvatarUrl) {
   if (avatarImg) avatarImg.src = newAvatarUrl;
 
   currentUser.avatar = newAvatarUrl;
-  localStorage.setItem(`ll_avatar_${currentUser.username}`, newAvatarUrl);
+  // Normalize username key to lowercase for reliable persistence across sessions
+  localStorage.setItem(`ll_avatar_${currentUser.username.trim().toLowerCase()}`, newAvatarUrl);
   renderHeader();
 }
 
@@ -964,8 +968,10 @@ async function saveProfileChanges(event) {
 
   currentUser.currentBook = book;
   currentUser.bio = bio;
-  localStorage.setItem(`ll_book_${currentUser.username}`, book);
-  localStorage.setItem(`ll_bio_${currentUser.username}`, bio);
+
+  const unLower = currentUser.username.trim().toLowerCase();
+  localStorage.setItem(`ll_book_${unLower}`, book);
+  localStorage.setItem(`ll_bio_${unLower}`, bio);
 
   const toast = document.getElementById("profileSaveToast");
   if (toast) {
@@ -1079,9 +1085,10 @@ async function handleLogout() {
     await fetch("/logout", { method: "POST" });
   } catch (e) {}
   currentUser = null;
-  myCreatedPostIds.clear();
-  currentOwnerFilter = "all";
-  showForumView();
+    localCreatedPosts = [];
+    localCommentsStore = {};
+    localStorage.removeItem("ll_created_posts");
+    showForumView();
 }
 
 function toggleDemoSession() {
@@ -1107,23 +1114,24 @@ async function syncWithBackend() {
     const meRes = await fetch("/api/me");
     if (meRes.ok) {
       const user = await meRes.json();
-      const backendAvatar =
-        user.avatar_url ||
-        (user.avatar ? (user.avatar.startsWith("/") ? user.avatar : `/avatars/${user.avatar}`) : null);
+      const unLower = (user.username || "").trim().toLowerCase();
+
+      const backendAvatar = user.avatar_url || null;
 
       currentUser = {
         id: user.id || user.user_id || null,
         username: user.username,
         email: user.email || "reader@literarylions.org",
+        // FIX: Check localStorage first for instant persistence, then backend URL, then default
         avatar:
+          localStorage.getItem(`ll_avatar_${unLower}`) ||
           backendAvatar ||
-          localStorage.getItem(`ll_avatar_${user.username}`) ||
           "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
         bio:
-          localStorage.getItem(`ll_bio_${user.username}`) ||
+          localStorage.getItem(`ll_bio_${unLower}`) ||
           "Passionate reader and member of the Literary Lions.",
         currentBook:
-          localStorage.getItem(`ll_book_${user.username}`) ||
+          localStorage.getItem(`ll_book_${unLower}`) ||
           "Dune — Frank Herbert"
       };
 
@@ -1215,10 +1223,10 @@ function renderHeader() {
       </button>
 
       <button onclick="openMessagesModal()" title="Private Messages" class="relative px-3 py-2 rounded-md bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold flex items-center gap-1.5 transition">
-        <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">Messages</span>
-        ${unreadCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unreadCount}</span>` : ""}
-      </button>
+              <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Messages</span>
+              ${unreadCount > 0 ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold shadow-xs">${unreadCount}</span>` : ""}
+            </button>
 
       <button onclick="openProfile('${currentUser.username}')" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold transition">
         <img src="${currentUser.avatar}" alt="${escapeHtml(currentUser.username)}" class="w-6 h-6 rounded-full object-cover" />

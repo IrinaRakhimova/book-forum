@@ -692,3 +692,48 @@ async function handleNestedReply(event, postId, parentCommentId) {
     } catch (e) {}
   }
 }
+
+async function fetchBackendMessages() {
+  try {
+    const res = await fetch("/api/messages");
+    if (res.ok) {
+      const msgs = await res.json();
+      privateMessagesStore = {};
+      msgs.forEach(m => {
+        // Determine who the conversational partner is (whichever is not current user)
+        const partner = m.from === currentUser.username ? m.to : m.from;
+        if (!privateMessagesStore[partner]) privateMessagesStore[partner] = [];
+        // Avoid duplicate pushes if already stored
+        if (!privateMessagesStore[partner].some(existing => existing.id === m.id)) {
+          privateMessagesStore[partner].push(m);
+        }
+      });
+      savePrivateMessagesStore();
+      renderDmModal();
+      renderHeader();
+    }
+  } catch (e) {}
+}
+
+async function handleSendPrivateMessage(event) {
+  event.preventDefault();
+  if (!currentUser) return;
+
+  const input = document.getElementById("dmMessageInput");
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = "";
+
+  // Send to backend SQLite
+  try {
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: activeDmPartner, text: text })
+    });
+    if (res.ok) {
+      await fetchBackendMessages();
+    }
+  } catch (e) {}
+}

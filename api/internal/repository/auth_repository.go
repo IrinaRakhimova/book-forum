@@ -22,7 +22,7 @@ type authRepository struct {
 }
 
 func NewAuthRepository(db *sql.DB) AuthRepository {
-    return &authRepository{db: db}
+	return &authRepository{db: db}
 }
 
 func (r *authRepository) CreateUser(email, username, passwordHash string) (int64, error) {
@@ -30,7 +30,7 @@ func (r *authRepository) CreateUser(email, username, passwordHash string) (int64
 	res, err := r.db.Exec(query, strings.ToLower(email), username, passwordHash)
 	if err != nil {
 		return 0, err
-	}	
+	}
 	return res.LastInsertId()
 }
 
@@ -38,34 +38,34 @@ func (r *authRepository) GetUserByEmail(email string) (*models.User, error) {
 	query := `SELECT id, email, username, password_hash, is_active FROM users WHERE email = ?`
 	row := r.db.QueryRow(query, strings.ToLower(email))
 
-	var user models.User 
+	var user models.User
 	if err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.IsActive); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &user, nil	
+	return &user, nil
 }
 
 func (r *authRepository) GetUserByUsername(username string) (*models.User, error) {
 	query := `SELECT id, email, username, password_hash, is_active FROM users WHERE username = ?`
 	row := r.db.QueryRow(query, username)
 
-	var user models.User 
+	var user models.User
 	if err := row.Scan(&user.ID, &user.Email, &user.Username, &user.PasswordHash, &user.IsActive); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &user, nil	
+	return &user, nil
 }
 
 func (r *authRepository) CreateSession(session *models.Session) error {
 	query := `INSERT INTO sessions (id, user_id, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
 	_, err := r.db.Exec(query, session.ID, session.UserID, session.Status, session.ExpiresAt, session.CreatedAt)
-	return  err
+	return err
 }
 
 func (r *authRepository) GetSessionByID(sessionID string) (*models.Session, error) {
@@ -93,4 +93,3 @@ func (r *authRepository) DeleteUserSessions(userID int64) error {
 	_, err := r.db.Exec(query, userID)
 	return err
 }
-
