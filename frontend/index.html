@@ -42,23 +42,6 @@
 </head>
 <body class="bg-peach text-plum font-sans antialiased min-h-screen flex flex-col selection:bg-apricot selection:text-plum">
 
-  <!-- TOP APP FLOW BAR -->
-  <div class="bg-[#23111E] text-stone text-[11px] tracking-widest uppercase px-6 py-2 flex items-center justify-between border-b border-plum">
-    <div class="flex items-center gap-4">
-      <span id="screenIndicator" class="font-semibold text-peach">SCREEN 1: PUBLIC FORUM HOME (GUEST)</span>
-      <button onclick="toggleDemoSession()" class="px-2.5 py-0.5 rounded bg-plum text-apricot hover:bg-apricot hover:text-plum transition text-[10px] font-semibold">
-        Toggle Guest / Member Demo
-      </button>
-    </div>
-    <div class="flex items-center gap-4">
-      <button onclick="openGeneviveModal()" class="flex items-center gap-1.5 text-sage hover:text-apricot transition font-medium">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-        <span>Ask Genevive</span>
-      </button>
-      <span class="hidden sm:inline text-stone/60">LITERARY LIONS DESKTOP APP FLOW</span>
-    </div>
-  </div>
-
   <!-- MAIN HEADER -->
   <header class="bg-peach border-b border-plum/10 px-6 lg:px-12 py-4 sticky top-0 z-40">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
@@ -91,7 +74,7 @@
             id="searchInput"
             type="text"
             oninput="handleSearch(this.value)"
-            placeholder="Search discussions, books..."
+            placeholder="Search discussion titles..."
             class="w-full pl-10 pr-9 py-2 rounded-full bg-sage/35 border border-plum/10 text-sm text-plum placeholder-plum/60 focus:outline-none focus:ring-2 focus:ring-plum/30 transition"
           />
           <button id="clearSearchBtn" onclick="resetFilter()" class="hidden absolute right-3 text-plum/50 hover:text-plum">
@@ -145,9 +128,7 @@
             <button onclick="setOwnerFilter('liked')" id="filter-liked" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
               <span class="flex items-center gap-2"><i data-lucide="thumbs-up" class="w-4 h-4"></i> My Liked Posts</span>
             </button>
-            <button onclick="setOwnerFilter('genevive')" id="filter-genevive" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition">
-              <span class="flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4"></i> Genevive's Picks</span>
-            </button>
+
           </div>
         </div>
 
@@ -187,11 +168,13 @@
               Latest
             </button>
             <button id="sortTrendingBtn" onclick="setSort('trending')" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-plum/70 hover:text-plum transition">
-              Trending
+              Most commented
             </button>
           </div>
         </div>
 
+        <p id="feedError" role="alert" class="text-sm text-red-900"></p>
+        <div id="pagination" class="flex items-center gap-3 text-sm"></div>
         <!-- Posts List Container -->
         <div id="feedContainer" class="space-y-4">
           <!-- Populated by app.js -->
@@ -199,150 +182,19 @@
       </main>
     </div>
 
-    <!-- ========================================== -->
-    <!-- SCREEN 3: MEMBER PROFILE & ARCHIVE         -->
-    <!-- ========================================== -->
     <div id="profileView" class="hidden space-y-6">
-      <div>
-        <button onclick="showForumView()" class="inline-flex items-center gap-2 text-xs font-semibold text-plum hover:text-plum/70 bg-apricot/60 px-3.5 py-2 rounded-lg transition">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Back to Discussions Feed</span>
-        </button>
-      </div>
-
-      <!-- Profile Header Card -->
-      <div class="bg-card rounded-xl p-6 sm:p-8 border border-plum/10 shadow-sm">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div class="flex items-center gap-5">
-            <img id="profileAvatar" src="" alt="Profile Avatar" class="w-20 h-20 rounded-full object-cover border-2 border-apricot shadow" />
-            <div>
-              <div class="flex flex-wrap items-center gap-2.5">
-                <h1 id="profileUsername" class="font-serif text-2xl sm:text-3xl text-plum">clara_m</h1>
-                <span id="profileRankBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-apricot text-plum">Resident Scholar</span>
-              </div>
-              <p id="profileBio" class="text-sm text-plum/80 font-editorial mt-1.5 max-w-2xl"></p>
-              <div class="flex flex-wrap items-center gap-4 text-xs text-plum/60 mt-3">
-                <span class="flex items-center gap-1"><i data-lucide="book-open" class="w-3.5 h-3.5"></i> Currently Reading: <strong id="profileCurrentBook" class="text-plum">Dune Messiah</strong></span>
-                <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> Member since 2025</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Stats Counters -->
-          <div class="flex items-center gap-6 bg-peach/60 px-5 py-3 rounded-xl border border-plum/10 self-stretch sm:self-auto justify-around">
-            <div class="text-center">
-              <div id="statPostsCount" class="font-serif text-xl font-bold text-plum">0</div>
-              <div class="text-[11px] uppercase tracking-wider text-plum/70">Posts</div>
-            </div>
-            <div class="h-8 w-px bg-plum/15"></div>
-            <div class="text-center">
-              <div id="statLikedCount" class="font-serif text-xl font-bold text-plum">0</div>
-              <div class="text-[11px] uppercase tracking-wider text-plum/70">Liked</div>
-            </div>
-            <div class="h-8 w-px bg-plum/15"></div>
-            <div class="text-center">
-              <div id="statNotesCount" class="font-serif text-xl font-bold text-plum">0</div>
-              <div class="text-[11px] uppercase tracking-wider text-plum/70">Notes</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Profile Navigation Tabs -->
-        <div class="flex flex-wrap items-center gap-2 mt-7 pt-5 border-t border-plum/10">
-          <button onclick="switchProfileTab('posts')" id="profTab-posts" class="px-4 py-2 rounded-lg text-xs font-semibold transition">
-            Discussions Created
-          </button>
-          <button onclick="switchProfileTab('liked')" id="profTab-liked" class="px-4 py-2 rounded-lg text-xs font-semibold transition">
-            Liked Discussions
-          </button>
-          <button onclick="switchProfileTab('shelf')" id="profTab-shelf" class="px-4 py-2 rounded-lg text-xs font-semibold transition">
-            Reading Shelf & Sticky Notes
-          </button>
-          <button onclick="switchProfileTab('edit')" id="profTab-edit" class="px-4 py-2 rounded-lg text-xs font-semibold transition">
-            Edit Profile & Avatar
-          </button>
-        </div>
-      </div>
-
-      <!-- Profile Tab 1: Discussions Created -->
-      <div id="profileTabContent-posts" class="space-y-4"></div>
-
-      <!-- Profile Tab 2: Liked Discussions -->
-      <div id="profileTabContent-liked" class="hidden space-y-4"></div>
-
-      <!-- Profile Tab 3: Digital Sticky Notes -->
-      <div id="profileTabContent-shelf" class="hidden space-y-4">
-        <div class="bg-card rounded-xl p-6 border border-plum/10">
-          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-            <div>
-              <h3 class="font-serif text-xl text-plum">Digitized Margin Sticky Notes</h3>
-              <p class="text-xs text-plum/70">Saved insights and page annotations from club readings.</p>
-            </div>
-            <button onclick="addStickyNotePrompt()" class="px-3.5 py-2 rounded-lg bg-apricot hover:bg-apricot/80 text-plum text-xs font-semibold flex items-center gap-1.5 transition">
-              <i data-lucide="plus" class="w-4 h-4"></i> Add Sticky Note
-            </button>
-          </div>
-          <div id="stickyNotesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-        </div>
-      </div>
-
-      <!-- Profile Tab 4: Edit Profile & Upload Picture -->
-      <div id="profileTabContent-edit" class="hidden">
-        <div class="bg-card rounded-xl p-6 sm:p-8 border border-plum/10 max-w-2xl">
-          <h3 class="font-serif text-xl text-plum mb-1">Edit Member Profile</h3>
-          <p class="text-xs text-plum/70 mb-6">Update your avatar photo, reading bio, and current book.</p>
-
-          <form onsubmit="saveProfileChanges(event)" class="space-y-5">
-            <!-- Profile Picture Upload -->
-            <div class="p-4 rounded-xl bg-peach/50 border border-plum/10 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <img id="editAvatarPreview" src="" alt="Preview" class="w-16 h-16 rounded-full object-cover border-2 border-apricot shrink-0" />
-              <div class="flex-1 space-y-2">
-                <label class="block text-xs font-bold uppercase tracking-wider text-plum">Upload New Profile Picture (Max 5MB)</label>
-                <input
-                  type="file"
-                  id="editAvatarFile"
-                  accept="image/png, image/jpeg, image/webp, image/gif"
-                  onchange="handleAvatarFileSelect(event)"
-                  class="w-full text-xs text-plum file:mr-3 file:py-1.5 file:px-3.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-apricot file:text-plum hover:file:bg-apricot/80 cursor-pointer"
-                />
-                <input
-                  type="text"
-                  id="editAvatarInput"
-                  placeholder="Or paste an image URL..."
-                  class="w-full px-3 py-1.5 rounded-md bg-white/80 border border-plum/15 text-xs text-plum focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-plum mb-1.5">Currently Reading Book</label>
-              <input
-                type="text"
-                id="editBookInput"
-                class="w-full px-3.5 py-2 rounded-lg bg-white/90 border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-apricot"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-plum mb-1.5">Personal Reading Creed / Bio</label>
-              <textarea
-                id="editBioInput"
-                rows="3"
-                class="w-full px-3.5 py-2 rounded-lg bg-white/90 border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-apricot"
-              ></textarea>
-            </div>
-
-            <div class="flex items-center gap-3 pt-2">
-              <button type="submit" class="px-5 py-2.5 rounded-lg bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition">
-                Save Profile Changes
-              </button>
-              <span id="profileSaveToast" class="hidden text-xs font-semibold text-plum bg-sage/50 px-3 py-1.5 rounded-md">
-                Profile updated!
-              </span>
-            </div>
-          </form>
-        </div>
-      </div>
+      <button onclick="showForumView()" class="px-4 py-2 rounded-lg bg-apricot">Back to discussions</button>
+      <section class="bg-card rounded-xl p-6 border border-plum/10 space-y-4">
+        <h1 id="profileUsername" class="font-serif text-2xl"></h1>
+        <img id="profileAvatar" alt="Your avatar" class="hidden w-20 h-20 rounded-full object-cover" />
+        <form onsubmit="uploadAvatar(event)" class="space-y-3">
+          <label for="avatarFile" class="block text-sm">Upload an avatar (JPEG or PNG, up to 2 MiB, maximum 2048 × 2048 pixels)</label>
+          <input id="avatarFile" type="file" accept="image/jpeg,image/png" required />
+          <button class="px-4 py-2 rounded-lg bg-plum text-peach" type="submit">Upload avatar</button>
+          <p id="avatarStatus" role="status" class="text-sm"></p>
+        </form>
+        <button onclick="setOwnerFilter('created'); showForumView()" class="underline">My discussions</button>
+      </section>
     </div>
 
   </div>
@@ -390,30 +242,6 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: AVATAR CROP                         -->
-  <!-- ========================================== -->
-  <div id="cropModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-plum/60 backdrop-blur-xs p-4">
-    <div class="bg-card w-full max-w-md rounded-2xl p-6 border border-plum/15 shadow-xl text-plum">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="font-serif text-lg font-normal">Crop Profile Picture</h3>
-        <button onclick="closeCropModal()" class="text-plum/50 hover:text-plum">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <div class="flex flex-col items-center justify-center gap-4">
-        <div class="relative w-48 h-48 rounded-full overflow-hidden border-2 border-plum/20 bg-stone/50 shadow-inner">
-          <canvas id="cropCanvas" width="192" height="192" class="cursor-grab active:grabbing"></canvas>
-        </div>
-        <p class="text-[11px] text-plum/60 text-center">Drag or use your mouse wheel to adjust framing.</p>
-        <div class="flex items-center gap-2 w-full pt-2">
-          <button type="button" onclick="closeCropModal()" class="flex-1 py-2 rounded-lg border border-plum/20 text-xs font-semibold text-plum hover:bg-stone/30 transition">Cancel</button>
-          <button type="button" onclick="confirmCropAndUpload()" class="flex-1 py-2 rounded-lg bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition">Save & Apply</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  
-  <!-- ========================================== -->
   <!-- MODAL 2: CREATE NEW DISCUSSION             -->
   <!-- ========================================== -->
   <div id="newPostModal" class="hidden fixed inset-0 z-50 bg-plum/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -425,38 +253,28 @@
       <h2 class="font-serif text-2xl text-plum mb-1">Start a Literary Discussion</h2>
       <p class="text-xs text-plum/75 mb-5">Share a chapter analysis, thematic question, or book review.</p>
 
+      <p id="postError" role="alert" class="text-sm text-red-900 mb-3"></p>
       <form onsubmit="handleCreatePost(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Discussion Title</label>
-          <input type="text" id="postTitleInput" required placeholder="e.g., Does Dune's ecological message hold up in the Anthropocene?" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
+          <input type="text" id="postTitleInput" minlength="2" maxlength="100" required placeholder="e.g., Does Dune's ecological message hold up in the Anthropocene?" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Category</label>
-            <select id="postCategoryInput" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum">
-              <option value="Classic Literature">Classic Literature</option>
-              <option value="Sci-Fi & Speculative">Sci-Fi & Speculative</option>
-              <option value="Modern Fiction">Modern Fiction</option>
-              <option value="Poetry">Poetry</option>
-              <option value="Philosophy">Philosophy</option>
-              <option value="History & Memoir">History & Memoir</option>
-            </select>
+            <input id="postCategoryInput" type="text" required placeholder="Category IDs, e.g. 1, 2" class="w-full px-3 py-2 rounded-lg bg-card border border-plum/15" />
+            <p class="text-xs mt-1">Use existing category IDs. Default categories: 1 General, 2 Go, 3 Web Development, 4 Databases, 5 Frontend, 6 Backend, 7 Docker, 8 Help.</p>
           </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80 mb-1">Book / Work Referenced</label>
-            <input type="text" id="postBookInput" placeholder="e.g., Frank Herbert — Dune" class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum" />
-          </div>
+
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-semibold uppercase tracking-wider text-plum/80">Your Analysis & Thoughts</label>
-            <button type="button" onclick="sparkPostWithGenevive()" class="text-[11px] font-semibold text-plum bg-apricot/70 hover:bg-apricot px-2.5 py-1 rounded flex items-center gap-1 transition">
-              <i data-lucide="sparkles" class="w-3 h-3"></i> Spark Prompt with Genevive
-            </button>
+
           </div>
-          <textarea id="postContentInput" rows="5" required placeholder="Write your thesis, quote passages, or pose questions to the club..." class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum font-editorial leading-relaxed focus:outline-none focus:ring-2 focus:ring-plum"></textarea>
+          <textarea id="postContentInput" rows="5" minlength="2" maxlength="5000" required placeholder="Write your thesis, quote passages, or pose questions to the club..." class="w-full px-3.5 py-2.5 rounded-lg bg-card border border-plum/15 text-sm text-plum font-editorial leading-relaxed focus:outline-none focus:ring-2 focus:ring-plum"></textarea>
         </div>
 
         <div class="flex justify-end gap-3 pt-2">
@@ -467,62 +285,6 @@
     </div>
   </div>
 
-  <!-- ========================================== -->
-  <!-- MODAL 3: GENEVIVE AI LIBRARIAN DESK        -->
-  <!-- ========================================== -->
-  <div id="geneviveModal" class="hidden fixed inset-0 z-50 bg-plum/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-peach border border-plum/20 rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] flex flex-col">
-      <div class="flex items-center justify-between pb-4 border-b border-plum/10">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-full bg-plum text-apricot flex items-center justify-center font-serif font-bold text-lg">G</div>
-          <div>
-            <h2 class="font-serif text-xl text-plum flex items-center gap-2">
-              <span>Genevive • AI Librarian</span>
-              <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage/50 text-plum font-sans font-semibold">gemini-3.6-flash</span>
-            </h2>
-            <p class="text-xs text-plum/70">Literary archive curator, thematic researcher & reading companion</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="configureGeminiKey()" title="Configure Gemini API Key" class="p-2 rounded-lg bg-apricot/60 hover:bg-apricot text-plum transition">
-            <i data-lucide="key" class="w-4 h-4"></i>
-          </button>
-          <button onclick="closeGeneviveModal()" class="p-2 text-plum/60 hover:text-plum">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-      </div>
-
-      <div id="geneviveOutput" class="flex-1 overflow-y-auto my-4 p-4 rounded-xl bg-card border border-plum/10 text-sm font-editorial leading-relaxed text-plum space-y-3 min-h-[180px]">
-        <p class="italic text-plum/75">
-          "Greetings, fellow reader. Ask me about historical context, comparative literature, author interviews, or thematic motifs across any work on our shelves."
-        </p>
-      </div>
-
-      <form onsubmit="handleLibrarianConsult(event)" class="flex gap-2">
-        <input
-          type="text"
-          id="geneviveQueryInput"
-          required
-          placeholder="Ask Genevive about a book, author, or literary period..."
-          class="flex-1 px-4 py-2.5 rounded-xl bg-card border border-plum/15 text-sm text-plum focus:outline-none focus:ring-2 focus:ring-plum"
-        />
-        <button type="submit" id="geneviveSendBtn" class="px-5 py-2.5 rounded-xl bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition flex items-center gap-1.5">
-          <i data-lucide="sparkles" class="w-4 h-4 text-apricot"></i>
-          <span>Consult</span>
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Application Scripts -->
-  <script src="js/data.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/theme.js"></script>
-  <script src="js/feed.js"></script>
-  <script src="js/comments.js"></script>
-  <script src="js/profile-auth.js"></script>
-  <script src="genevive.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

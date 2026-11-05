@@ -88,3 +88,10 @@ html {
 .animate-pop {
   animation: buttonPop 0.2s ease-in-out;
 }
+
+/* The theme is a browser preference; forum content always comes from the API. */
+body.dark-mode { background: #23111e; color: #e5be9e; }
+body.dark-mode header, body.dark-mode .bg-peach { background: #23111e; }
+body.dark-mode .bg-card { background: #361d2e; }
+body.dark-mode .text-plum { color: #e5be9e; }
+button:disabled { opacity: 0.45; cursor: default; }

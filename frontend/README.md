@@ -2,41 +2,37 @@
 
 Run `docker compose up --build` from the repository root and open
 http://localhost:8080. nginx serves the frontend and proxies backend requests
-on the same origin. The Docker volume retains database and avatar files.
+on the same origin. Database and avatar files persist in the Docker volume.
 
 ## Supported features
 
-- Paginated discussions using `GET /api/posts?page=0&size=10`.
-- Combined title, category, and author filters using `title`, repeated `category`
-  parameters, and `user_id`. Signed-in users can select **My Created Posts**.
-- Latest and most-commented ordering using `sort=created_at` or
-  `sort=comment_count`, with `order=desc`.
-- Read existing comments and category names using `GET /api/posts/{id}`.
-- Read-only post like/dislike totals from the discussion list.
-- Create discussions using JSON `POST /api/posts` with `title`, `content`, and
-  `category_ids`. Failed saves keep the draft.
-- Register and sign in using URL-encoded `POST /register` and `POST /login`.
-  Sign out using `POST /logout`; restore the session using `GET /api/me`.
-- View your username and avatar; upload JPEG/PNG avatars using multipart
-  `POST /api/me/avatar`, field `avatar` (2 MiB, maximum 2048 × 2048 pixels).
+- Paginated discussions from `GET /api/posts`.
+- Title, category ID, and author ID filters; latest and most-commented ordering.
+- Authenticated **My Created Posts** and **My Liked Posts** filters.
+- Create, edit, and delete discussions using the backend API.
+- Paginated comments, replies using `parent_comment_id`, editing and deletion.
+- Set a like or dislike, or remove a reaction, on posts and comments.
+- Registration, login, logout, and session restoration through `GET /api/me`.
+- Your username and avatar, with JPEG/PNG avatar upload (up to 2 MiB,
+  maximum 2048 × 2048 pixels).
+- A local light/dark theme preference.
 
-Category controls accept existing numeric IDs because the backend has no category
-list endpoint. Post details display category names and filter buttons. Authors
-are shown by user ID because the post responses do not provide usernames.
+All forum data comes from the backend. Failed requests display errors and do not
+create local copies or claim a successful save. Drafts remain available after
+failed post/comment creation.
 
-The frontend contains no demo accounts or posts, simulated login, voting or reply
-controls, liked-post filters, AI features, reading shelves, notes, biographies,
-reading-status fields, avatar URL editing, or other-member profiles. These have
-no matching backend routes. Failed requests display an error instead of local
-success. Post detail reaction counts are not used because the backend currently
-returns zero there even when list counts are nonzero.
+Category controls accept existing numeric IDs because there is no category-list
+endpoint. Post details display category names returned by the server. The default
+schema initializes categories 1–8 on a fresh database; use the actual database IDs
+for an existing installation. Other authors are displayed by user ID because post
+and comment responses do not include usernames or avatars.
 
-## Backend features not exposed in the frontend
+The backend does not return the current user's reaction on each resource, so the
+UI offers explicit Like, Dislike, and Remove reaction actions without claiming a
+selected state. Each action is persisted through its reaction endpoint.
 
-- Editing a post (`PATCH /api/posts/{id}`).
-- Deleting a post (`DELETE /api/posts/{id}`, with owner authorization).
-- Additional sort fields/directions and adjustable page size.
-
-The separate title-search endpoint is covered by the combined list filter in the
-UI. Like-count sorting is intentionally not offered because the backend currently
-queries a nonexistent `likes` table for that option.
+Unsupported prototype features have been removed: private messages and simulated
+replies, AI librarian features, book metadata and shopping links, shelves, sticky
+notes, biographies, reading status, invented ranks and membership dates, arbitrary
+avatar URLs, other-member profiles, demo login, seeded frontend content, and local
+fallback posts/comments/reactions. No backend code is changed by this cleanup.
