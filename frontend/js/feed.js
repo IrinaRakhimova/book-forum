@@ -723,8 +723,8 @@ function renderPostCardHTML(post) {
         </div>
 
         <button
-          onclick="toggleComments(${post.id})"
           id="comment-toggle-btn-${post.id}"
+          onclick="toggleComments(${post.id})"
           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition ${isExpanded ? 'bg-plum text-peach shadow-xs' : 'text-plum/70 hover:text-plum hover:bg-apricot/40'}"
         >
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>

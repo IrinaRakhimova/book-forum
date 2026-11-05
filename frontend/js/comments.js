@@ -1,137 +1,195 @@
-// ==========================================
-// PART 5: COMMENTS, THREADS, NEWLINES & AUTHOR BADGES
-// ==========================================
 async function toggleComments(postId, forceOpen = false) {
-  const box = document.getElementById(`commentsBox-${postId}`);
-  const card = document.getElementById(`post-card-${postId}`);
-  const toggleBtn = document.getElementById(`comment-toggle-btn-${postId}`);
-  if (!box) return;
+  const numericPostId = Number(postId);
+  const boxes = document.querySelectorAll(`[id="commentsBox-${postId}"], [id="commentsBox-${numericPostId}"]`);
+  const cards = document.querySelectorAll(`[id="post-card-${postId}"], [id="post-card-${numericPostId}"]`);
+  const toggleBtns = document.querySelectorAll(`[id="comment-toggle-btn-${postId}"], [id="comment-toggle-btn-${numericPostId}"]`);
 
-  const isCurrentlyHidden = box.classList.contains("hidden");
-  const shouldOpen = forceOpen ? true : isCurrentlyHidden;
+  if (boxes.length === 0) return;
+
+  // Find the box that is actually visible on screen right now (in Profile or Feed)
+  const visibleBox = Array.from(boxes).find(b => b.offsetParent !== null) || boxes[0];
+  const isCurrentlyHidden = visibleBox.classList.contains("hidden");
+  const isUnpopulated = !visibleBox.querySelector(`[id="commentList-${numericPostId}"]`) && !visibleBox.querySelector(`[id="commentList-${postId}"]`);
+  const shouldOpen = forceOpen ? true : (isCurrentlyHidden || isUnpopulated);
 
   if (shouldOpen) {
-    expandedPostIds.add(postId);
-    box.classList.remove("hidden");
-    box.classList.add("comments-drawer-open");
-    if (card) card.classList.add("post-expanded");
-    if (toggleBtn) {
-      toggleBtn.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition bg-plum text-peach shadow-xs";
-    }
-    await loadCommentsForPost(postId);
+    expandedPostIds.add(numericPostId);
+
+    boxes.forEach(box => {
+      box.classList.remove("hidden");
+      box.classList.add("comments-drawer-open");
+    });
+
+    cards.forEach(card => card.classList.add("post-expanded"));
+    toggleBtns.forEach(btn => {
+      btn.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition bg-plum text-peach shadow-xs";
+    });
+
+    await loadCommentsForPost(numericPostId);
   } else {
-    expandedPostIds.delete(postId);
-    if (card) card.classList.remove("post-expanded");
-    if (toggleBtn) {
-      toggleBtn.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition text-plum/70 hover:text-plum hover:bg-apricot/40";
-    }
-    box.animate([
-      { opacity: 1, transform: "translateY(0) scale(1)" },
-      { opacity: 0, transform: "translateY(-6px) scale(0.99)" }
-    ], { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => {
+    expandedPostIds.delete(numericPostId);
+    cards.forEach(card => card.classList.remove("post-expanded"));
+    toggleBtns.forEach(btn => {
+      btn.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition text-plum/70 hover:text-plum hover:bg-apricot/40";
+    });
+    boxes.forEach(box => {
       box.classList.add("hidden");
       box.classList.remove("comments-drawer-open");
-    };
+    });
   }
 }
 
 async function loadCommentsForPost(postId) {
-  const box = document.getElementById(`commentsBox-${postId}`);
-  const parentPost = posts.find(p => p.id === postId) || {};
-  const postAuthorName = parentPost.username || `User #${parentPost.user_id || 1}`;
-  const postAuthorAvatar = parentPost.avatar_url || memberDirectory[postAuthorName]?.avatar || (currentUser && parentPost.user_id === currentUser.id ? currentUser.avatar : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80");
+  const numericPostId = Number(postId);
+  const targetBoxes = document.querySelectorAll(`[id="commentsBox-${postId}"], [id="commentsBox-${numericPostId}"]`);
+  if (targetBoxes.length === 0) return;
 
-  if (!localCommentsStore[postId]) {
-    localCommentsStore[postId] = [];
+  const parentPost =
+    posts.find(p => Number(p.id) === numericPostId) ||
+    (typeof localCreatedPosts !== "undefined" ? localCreatedPosts.find(p => Number(p.id) === numericPostId) : null) ||
+    (typeof SEED_POSTS !== "undefined" ? SEED_POSTS.find(p => Number(p.id) === numericPostId) : null) ||
+    {};
+
+  const postAuthorName = parentPost.username || `User #${parentPost.user_id || 1}`;
+  const postAuthorAvatar =
+    parentPost.avatar_url ||
+    memberDirectory[postAuthorName]?.avatar ||
+    (currentUser && parentPost.user_id === currentUser.id
+      ? currentUser.avatar
+      : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80");
+
+  // Ensure localCommentsStore has an array for this post (checking both string and number keys)
+  let stored = localCommentsStore[numericPostId] || localCommentsStore[postId];
+  if (!Array.isArray(stored)) {
+    stored = Array.isArray(parentPost.comments) ? [...parentPost.comments] : [];
+    localCommentsStore[numericPostId] = stored;
+    localCommentsStore[postId] = stored;
   }
 
-  if (isRealBackendPost(postId)) {
-    try {
-      let apiComments = [];
-      const commentsRes = await fetch(`/api/posts/${postId}/comments`);
-      if (commentsRes.ok) {
-        const cData = await commentsRes.json();
-        apiComments = Array.isArray(cData) ? cData : (cData.items || cData.comments || []);
-        apiComments.forEach(c => {
-          if (c && c.id) backendCommentIds.add(Number(c.id));
-        });
-      }
+  // Always try fetching from backend /api/posts/{id}/comments first
+  try {
+    const commentsRes = await fetch(`/api/posts/${numericPostId}/comments`);
+    if (commentsRes.ok) {
+      const cData = await commentsRes.json();
+      const apiComments = Array.isArray(cData) ? cData : (cData.items || cData.comments || []);
+      apiComments.forEach(c => {
+        if (c && c.id) backendCommentIds.add(Number(c.id));
+      });
 
       if (apiComments.length > 0) {
-        const existingIds = new Set(apiComments.map(c => c.id));
-        localCommentsStore[postId].forEach(localC => {
-          if (!existingIds.has(localC.id)) {
+        const existingIds = new Set(apiComments.map(c => Number(c.id)));
+        stored.forEach(localC => {
+          if (localC && !existingIds.has(Number(localC.id))) {
             apiComments.push(localC);
-          } else {
-            const target = apiComments.find(ac => ac.id === localC.id);
+          } else if (localC) {
+            const target = apiComments.find(ac => Number(ac.id) === Number(localC.id));
             if (target && localC.replies && localC.replies.length > 0) {
               target.replies = localC.replies;
             }
-            if (target && localC.isLiked !== undefined) target.isLiked = localC.isLiked;
-            if (target && localC.isDisliked !== undefined) target.isDisliked = localC.isDisliked;
-            if (target && localC.author_liked !== undefined) target.author_liked = localC.author_liked;
-            if (target && localC.author_disliked !== undefined) target.author_disliked = localC.author_disliked;
-            if (target && localC.like_count !== undefined) target.like_count = localC.like_count;
-            if (target && localC.dislike_count !== undefined) target.dislike_count = localC.dislike_count;
           }
         });
-        localCommentsStore[postId] = apiComments;
+        stored = apiComments;
+        localCommentsStore[postId] = stored;
+        localCommentsStore[numericPostId] = stored;
       }
-    } catch (e) {}
+    }
+  } catch (e) {}
+
+  // If this is a seed/demo post that says "1 comments" or "2 comments" on its badge
+  // but had no comments in localCommentsStore yet, seed its initial comments so the drawer isn't blank
+  const expectedCount = Number(parentPost.comment_count || 0);
+  if (stored.length === 0 && expectedCount > 0 && !isRealBackendPost(numericPostId)) {
+    const seedSamples = [
+      {
+        id: numericPostId * 100 + 1,
+        post_id: numericPostId,
+        user_id: 2,
+        username: "clara_m",
+        content: `The structural tension in ${parentPost.book_referenced || "this work"} makes this passage unforgettable.`,
+        created_at: "2 hours ago",
+        like_count: 4,
+        dislike_count: 0,
+        author_liked: true,
+        replies: []
+      },
+      {
+        id: numericPostId * 100 + 2,
+        post_id: numericPostId,
+        user_id: 3,
+        username: "borges_labyrinth",
+        content: "Completely agree—the narrative voice shifts almost imperceptibly right at the emotional climax.",
+        created_at: "1 hour ago",
+        like_count: 2,
+        dislike_count: 0,
+        author_liked: false,
+        replies: []
+      }
+    ];
+    stored = seedSamples.slice(0, expectedCount);
+    localCommentsStore[postId] = stored;
+    localCommentsStore[numericPostId] = stored;
+    saveCommentsStore();
   }
 
-  if (!document.getElementById(`commentFilterBar-${postId}`)) {
-    box.innerHTML = `
-      <div id="commentFilterBar-${postId}" class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-plum/10 text-[11px]">
-        <span class="font-semibold text-plum/70">Sort Comments:</span>
-        <div class="flex flex-wrap items-center gap-1">
-          <button onclick="setCommentSort(${postId}, 'newest')" id="csort-${postId}-newest" class="px-2.5 py-1 rounded-md font-semibold bg-apricot text-plum transition">Newest</button>
-          <button onclick="setCommentSort(${postId}, 'oldest')" id="csort-${postId}-oldest" class="px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition">Oldest</button>
-          <button onclick="setCommentSort(${postId}, 'most_liked')" id="csort-${postId}-most_liked" class="px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition">Most Liked</button>
-          <button onclick="setCommentSort(${postId}, 'liked_by_author')" id="csort-${postId}-liked_by_author" class="px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition">Liked by Author</button>
-          <button onclick="setCommentSort(${postId}, 'most_replies')" id="csort-${postId}-most_replies" class="px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition">Most Replies</button>
+  targetBoxes.forEach(box => {
+    if (!box.querySelector(`[id="commentList-${numericPostId}"]`) && !box.querySelector(`[id="commentList-${postId}"]`)) {
+      box.innerHTML = `
+        <div id="commentFilterBar-${numericPostId}" class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-plum/10 text-[11px]">
+          <span class="font-semibold text-plum/70">Sort Comments:</span>
+          <div class="flex flex-wrap items-center gap-1">
+            <button type="button" onclick="setCommentSort(${numericPostId}, 'newest')" id="csort-${numericPostId}-newest" class="px-2.5 py-1 rounded-md font-semibold bg-apricot text-plum transition">Newest</button>
+            <button type="button" onclick="setCommentSort(${numericPostId}, 'oldest')" id="csort-${numericPostId}-oldest" class="px-2.5 py-1 rounded-md font-medium text-plum/75 hover:bg-apricot/40 transition">Oldest</button>
+            <button type="button" onclick="setCommentSort(${numericPostId}, 'most_liked')" id="csort-${numericPostId}-most_liked" class="px-2.5 py-1 rounded-md font-medium text-plum/75 hover:bg-apricot/40 transition">Most Liked</button>
+            <button type="button" onclick="setCommentSort(${numericPostId}, 'liked_by_author')" id="csort-${numericPostId}-liked_by_author" class="px-2.5 py-1 rounded-md font-medium text-plum/75 hover:bg-apricot/40 transition">Liked by Author</button>
+            <button type="button" onclick="setCommentSort(${numericPostId}, 'most_replies')" id="csort-${numericPostId}-most_replies" class="px-2.5 py-1 rounded-md font-medium text-plum/75 hover:bg-apricot/40 transition">Most Replies</button>
+          </div>
         </div>
-      </div>
 
-      <div id="commentList-${postId}" class="space-y-3"></div>
+        <div id="commentList-${numericPostId}" class="space-y-3"></div>
 
-      <form onsubmit="handleReply(event, ${postId})" class="flex gap-2 pt-2">
-        <input
-          type="text"
-          id="replyInput-${postId}"
-          placeholder="${currentUser ? 'Write a comment...' : 'Sign in to comment...'}"
-          class="flex-1 px-3 py-2 rounded-lg bg-white/80 border border-plum/15 text-xs text-plum focus:outline-none"
-        />
-        <button type="submit" class="px-4 py-2 rounded-lg bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition">
-          Reply
-        </button>
-      </form>
-    `;
-  }
+        <form onsubmit="handleReply(event, ${numericPostId})" class="flex gap-2 pt-2">
+          <input
+            type="text"
+            id="replyInput-${numericPostId}"
+            placeholder="${currentUser ? 'Write a comment...' : 'Sign in to comment...'}"
+            class="flex-1 px-3 py-2 rounded-lg bg-white/80 border border-plum/15 text-xs text-plum focus:outline-none"
+          />
+          <button type="submit" class="px-3.5 py-2 rounded-lg bg-plum text-peach text-xs font-semibold hover:bg-plum/90 transition">
+            Reply
+          </button>
+        </form>
+      `;
+    }
+  });
 
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatar, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, stored, postAuthorAvatar, postAuthorName);
 }
 
 function setCommentSort(postId, sortType) {
+  const numericPostId = Number(postId);
   activeCommentSort = sortType;
   ["newest", "oldest", "most_liked", "liked_by_author", "most_replies"].forEach(t => {
-    const btn = document.getElementById(`csort-${postId}-${t}`);
-    if (!btn) return;
-    if (t === sortType) {
-      btn.className = "px-2.5 py-1 rounded-md font-semibold bg-apricot text-plum transition";
-    } else {
-      btn.className = "px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition";
-    }
+    document.querySelectorAll(`[id="csort-${postId}-${t}"], [id="csort-${numericPostId}-${t}"]`).forEach(btn => {
+      if (t === sortType) {
+        btn.className = "px-2.5 py-1 rounded-md font-semibold bg-apricot text-plum transition";
+      } else {
+        btn.className = "px-2.5 py-1 rounded-md font-medium text-plum/70 hover:bg-apricot/40 transition";
+      }
+    });
   });
-  loadCommentsForPost(postId);
+  loadCommentsForPost(numericPostId);
 }
 
 function renderSortedAndNestedComments(postId, comments, postAuthorAvatar, postAuthorName) {
-  const listEl = document.getElementById(`commentList-${postId}`);
-  if (!listEl) return;
+  const numericPostId = Number(postId);
+  const listEls = document.querySelectorAll(`[id="commentList-${postId}"], [id="commentList-${numericPostId}"]`);
+
+  if (listEls.length === 0) return;
 
   if (!comments || comments.length === 0) {
-    listEl.innerHTML = `<p class="text-xs text-plum/60 italic">No comments yet. Start the conversation!</p>`;
+    listEls.forEach(el => {
+      el.innerHTML = `<p class="text-xs text-plum/60 italic py-2">No comments yet. Start the conversation!</p>`;
+    });
     return;
   }
 
@@ -139,13 +197,15 @@ function renderSortedAndNestedComments(postId, comments, postAuthorAvatar, postA
   const rootComments = [];
 
   comments.forEach(c => {
-    c.replies = c.replies || [];
+    if (!c) return;
+    c.replies = Array.isArray(c.replies) ? c.replies : [];
     c.like_count = c.like_count || 0;
     c.dislike_count = c.dislike_count || 0;
     commentMap[c.id] = c;
   });
 
   comments.forEach(c => {
+    if (!c) return;
     if (c.parent_id && commentMap[c.parent_id]) {
       if (!commentMap[c.parent_id].replies.some(r => r.id === c.id)) {
         commentMap[c.parent_id].replies.push(c);
@@ -168,8 +228,15 @@ function renderSortedAndNestedComments(postId, comments, postAuthorAvatar, postA
     return 0;
   });
 
-  listEl.innerHTML = sorted.map((c, idx) => renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, 0, idx)).join("");
-  lucide.createIcons();
+  const renderedHTML = sorted.map((c, idx) => renderCommentTreeHTML(c, numericPostId, postAuthorAvatar, postAuthorName, 0, idx)).join("");
+
+  listEls.forEach(el => {
+    el.innerHTML = renderedHTML;
+  });
+
+  if (typeof lucide !== "undefined") {
+    lucide.createIcons();
+  }
 }
 
 function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, depth = 0, idx = 0) {
@@ -205,7 +272,6 @@ function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, dept
     dislikeSvgFill = 'fill: rgba(255, 255, 255, 0.35); stroke: #ffffff;';
   }
 
-  // Only show the Cosmic/Hell "Liked/Disliked by Author" theme when the post's author reacted!
   if (authorLiked) {
     cardStyle += 'background: linear-gradient(135deg, #0f0722 0%, #1e1145 45%, #3b1054 80%, #172a5a 100%) !important; border-color: rgba(168, 85, 247, 0.5) !important; box-shadow: 0 4px 20px -2px rgba(139, 92, 246, 0.4), inset 0 0 15px rgba(236, 72, 153, 0.18) !important;';
     authorTextClr = 'color: #e9d5ff !important;';
@@ -232,18 +298,23 @@ function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, dept
     `;
   }
 
+  const safeBody = typeof formatMultilineText === "function"
+    ? formatMultilineText(String(c.content || ""))
+    : escapeHtml(String(c.content || ""));
+
   return `
     <div id="comment-card-${commentId}" data-liked="${isLiked}" data-disliked="${isDisliked}" style="${cardStyle}" class="comment-cascade-item p-3.5 rounded-xl bg-white/70 border border-plum/10 transition-all duration-300 ${indentClass}">
       <div class="flex items-center justify-between mb-1.5">
-        <button onclick="openProfile('${commenterName.replace(/'/g, "\\'")}')" id="comment-author-${commentId}" style="${authorTextClr}" class="text-xs font-bold text-plum hover:underline transition-colors">${escapeHtml(commenterName)}</button>
+        <button type="button" onclick="openProfile('${commenterName.replace(/'/g, "\\'")}')" id="comment-author-${commentId}" style="${authorTextClr}" class="text-xs font-bold text-plum hover:underline transition-colors">${escapeHtml(commenterName)}</button>
         <span id="comment-date-${commentId}" style="${dateTextClr}" class="text-[11px] text-plum/50 transition-colors">• ${escapeHtml(createdAt)}</span>
       </div>
 
-      <p class="comment-body-content font-editorial text-xs text-plum/85 mb-3 transition-colors" style="${bodyTextClr}">${formatMultilineText(c.content)}</p>
+      <p class="comment-body-content font-editorial text-xs text-plum/85 mb-3 transition-colors" style="${bodyTextClr}">${safeBody}</p>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex items-center gap-2">
           <button
+            type="button"
             onclick="handleCommentLike(${commentId}, ${postId}, '${postAuthorAvatar}')"
             id="comment-like-btn-${commentId}"
             style="${btnStyle}"
@@ -254,6 +325,7 @@ function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, dept
           </button>
 
           <button
+            type="button"
             onclick="handleCommentDislike(${commentId}, ${postId}, '${postAuthorAvatar}')"
             id="comment-dislike-btn-${commentId}"
             style="${dislikeBtnStyle}"
@@ -265,12 +337,12 @@ function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, dept
 
           ${badgeHtml}
 
-          <button onclick="toggleReplyBox(${commentId})" title="Reply" class="inline-flex items-center justify-center p-1.5 rounded-full transition ${replyBtnClass} ml-1">
+          <button type="button" onclick="toggleReplyBox(${commentId})" title="Reply" class="inline-flex items-center justify-center p-1.5 rounded-full transition ${replyBtnClass} ml-1">
             <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
           </button>
 
           ${canDeleteComment ? `
-            <button onclick="handleDeleteComment(${postId}, ${commentId})" title="Delete Your Comment" class="inline-flex items-center justify-center p-1.5 rounded-full transition text-plum/50 hover:text-red-600 hover:bg-red-500/10 ml-0.5">
+            <button type="button" onclick="handleDeleteComment(${postId}, ${commentId})" title="Delete Your Comment" class="inline-flex items-center justify-center p-1.5 rounded-full transition text-plum/50 hover:text-red-600 hover:bg-red-500/10 ml-0.5">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
           ` : ""}
@@ -301,8 +373,9 @@ function renderCommentTreeHTML(c, postId, postAuthorAvatar, postAuthorName, dept
 }
 
 function toggleReplyBox(commentId) {
-  const box = document.getElementById(`replyBox-${commentId}`);
-  if (box) box.classList.toggle("hidden");
+  document.querySelectorAll(`[id="replyBox-${commentId}"]`).forEach(box => {
+    box.classList.toggle("hidden");
+  });
 }
 
 async function handleCommentLike(commentId, postId, authorAvatar) {
@@ -311,10 +384,11 @@ async function handleCommentLike(commentId, postId, authorAvatar) {
     return;
   }
 
-  const commentObj = findCommentInStore(postId, commentId);
+  const numericPostId = Number(postId);
+  const commentObj = findCommentInStore(numericPostId, commentId);
   if (!commentObj) return;
 
-  const parentPost = posts.find(p => p.id === postId) || {};
+  const parentPost = posts.find(p => Number(p.id) === numericPostId) || {};
   const isPostAuthor = Boolean(currentUser && (parentPost.user_id === currentUser.id || parentPost.username === currentUser.username));
 
   if (commentObj.isLiked) {
@@ -335,9 +409,8 @@ async function handleCommentLike(commentId, postId, authorAvatar) {
 
   const postAuthorAvatarUrl = parentPost.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost.username || currentUser.username;
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId] || localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
 
-  // Matches routes.go: /api/comments/{id}/reaction (singular)
   if (isRealBackendComment(commentId)) {
     try {
       if (!commentObj.isLiked && !commentObj.isDisliked) {
@@ -359,10 +432,11 @@ async function handleCommentDislike(commentId, postId, authorAvatar) {
     return;
   }
 
-  const commentObj = findCommentInStore(postId, commentId);
+  const numericPostId = Number(postId);
+  const commentObj = findCommentInStore(numericPostId, commentId);
   if (!commentObj) return;
 
-  const parentPost = posts.find(p => p.id === postId) || {};
+  const parentPost = posts.find(p => Number(p.id) === numericPostId) || {};
   const isPostAuthor = Boolean(currentUser && (parentPost.user_id === currentUser.id || parentPost.username === currentUser.username));
 
   if (commentObj.isDisliked) {
@@ -383,9 +457,8 @@ async function handleCommentDislike(commentId, postId, authorAvatar) {
 
   const postAuthorAvatarUrl = parentPost.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost.username || currentUser.username;
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId] || localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
 
-  // Matches routes.go: /api/comments/{id}/reaction (singular)
   if (isRealBackendComment(commentId)) {
     try {
       if (!commentObj.isDisliked && !commentObj.isLiked) {
@@ -407,28 +480,30 @@ async function handleDeleteComment(postId, commentId) {
     return;
   }
 
-  const target = findCommentInStore(postId, commentId);
+  const numericPostId = Number(postId);
+  const target = findCommentInStore(numericPostId, commentId);
   if (!target || (target.username !== currentUser.username && target.user_id !== currentUser.id)) return;
 
   if (!confirm("Are you sure you want to delete this comment?")) return;
 
-  const commentsList = localCommentsStore[postId] || [];
-  localCommentsStore[postId] = removeCommentRecursive(commentsList, commentId);
+  const commentsList = localCommentsStore[numericPostId] || localCommentsStore[postId] || [];
+  const updatedList = removeCommentRecursive(commentsList, commentId);
+  localCommentsStore[numericPostId] = updatedList;
+  localCommentsStore[postId] = updatedList;
   saveCommentsStore();
 
-  const parentPost = posts.find(p => p.id === postId);
+  const parentPost = posts.find(p => Number(p.id) === numericPostId);
   if (parentPost) {
     parentPost.comment_count = Math.max(0, (parentPost.comment_count || 1) - 1);
   }
 
-  const label = document.getElementById(`comments-count-label-${postId}`);
-  if (label && parentPost) {
-    label.textContent = `${parentPost.comment_count} comments`;
-  }
+  document.querySelectorAll(`[id="comments-count-label-${postId}"], [id="comments-count-label-${numericPostId}"]`).forEach(label => {
+    if (parentPost) label.textContent = `${parentPost.comment_count} comments`;
+  });
 
   const postAuthorAvatarUrl = parentPost?.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost?.username || currentUser.username;
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, updatedList, postAuthorAvatarUrl, postAuthorName);
 
   if (isRealBackendComment(commentId)) {
     try {
@@ -448,7 +523,7 @@ function removeCommentRecursive(comments, targetId) {
 }
 
 function findCommentInStore(postId, commentId) {
-  const list = localCommentsStore[postId] || [];
+  const list = localCommentsStore[Number(postId)] || localCommentsStore[postId] || [];
   const search = (items) => {
     for (const item of items) {
       if (item.id === commentId) return item;
@@ -468,15 +543,23 @@ async function handleReply(event, postId) {
     openAuthModal("login");
     return;
   }
-  const input = document.getElementById(`replyInput-${postId}`);
+
+  const numericPostId = Number(postId);
+  // Read from the form that was actually submitted (fixes duplicate ID collision on Profile view!)
+  const formEl = event.target;
+  const input = (formEl && formEl.querySelector("input")) || document.getElementById(`replyInput-${numericPostId}`);
+  if (!input) return;
+
   const text = input.value.replace(/\r\n/g, "\n").trim();
   if (!text) return;
 
   input.value = "";
 
-  if (isRealBackendPost(postId)) {
+  const parentPost = posts.find(p => Number(p.id) === numericPostId);
+
+  if (isRealBackendPost(numericPostId)) {
     try {
-      const res = await fetch(`/api/posts/${postId}/comments`, {
+      const res = await fetch(`/api/posts/${numericPostId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text })
@@ -488,16 +571,22 @@ async function handleReply(event, postId) {
         created.dislike_count = 0;
         created.replies = [];
         if (created && created.id) backendCommentIds.add(Number(created.id));
-        if (!localCommentsStore[postId]) localCommentsStore[postId] = [];
-        localCommentsStore[postId].unshift(created);
+        if (!localCommentsStore[numericPostId]) localCommentsStore[numericPostId] = [];
+        localCommentsStore[numericPostId].unshift(created);
+        localCommentsStore[postId] = localCommentsStore[numericPostId];
         saveCommentsStore();
 
-        const parentPost = posts.find(p => p.id === postId);
         if (parentPost) parentPost.comment_count = (parentPost.comment_count || 0) + 1;
-        const label = document.getElementById(`comments-count-label-${postId}`);
-        if (label && parentPost) label.textContent = `${parentPost.comment_count} comments`;
+        document.querySelectorAll(`[id="comments-count-label-${postId}"], [id="comments-count-label-${numericPostId}"]`).forEach(label => {
+          if (parentPost) label.textContent = `${parentPost.comment_count} comments`;
+        });
 
-        renderSortedAndNestedComments(postId, localCommentsStore[postId], parentPost?.avatar_url || currentUser.avatar, parentPost?.username || currentUser.username);
+        renderSortedAndNestedComments(
+          numericPostId,
+          localCommentsStore[numericPostId],
+          parentPost?.avatar_url || currentUser.avatar,
+          parentPost?.username || currentUser.username
+        );
         return;
       }
     } catch (e) {}
@@ -505,7 +594,7 @@ async function handleReply(event, postId) {
 
   const newComment = {
     id: Date.now(),
-    post_id: postId,
+    post_id: numericPostId,
     user_id: currentUser.id,
     username: currentUser.username,
     content: text,
@@ -515,23 +604,22 @@ async function handleReply(event, postId) {
     parent_id: null,
     replies: []
   };
-  if (!localCommentsStore[postId]) localCommentsStore[postId] = [];
-  localCommentsStore[postId].unshift(newComment);
+  if (!localCommentsStore[numericPostId]) localCommentsStore[numericPostId] = [];
+  localCommentsStore[numericPostId].unshift(newComment);
+  localCommentsStore[postId] = localCommentsStore[numericPostId];
   saveCommentsStore();
 
-  const parentPost = posts.find(p => p.id === postId);
   if (parentPost) {
     parentPost.comment_count = (parentPost.comment_count || 0) + 1;
   }
 
-  const label = document.getElementById(`comments-count-label-${postId}`);
-  if (label && parentPost) {
-    label.textContent = `${parentPost.comment_count} comments`;
-  }
+  document.querySelectorAll(`[id="comments-count-label-${postId}"], [id="comments-count-label-${numericPostId}"]`).forEach(label => {
+    if (parentPost) label.textContent = `${parentPost.comment_count} comments`;
+  });
 
   const postAuthorAvatarUrl = parentPost?.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost?.username || currentUser.username;
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId], postAuthorAvatarUrl, postAuthorName);
 }
 
 async function handleNestedReply(event, postId, parentCommentId) {
@@ -540,13 +628,18 @@ async function handleNestedReply(event, postId, parentCommentId) {
     openAuthModal("login");
     return;
   }
-  const input = document.getElementById(`nestedReplyInput-${parentCommentId}`);
+
+  const numericPostId = Number(postId);
+  const formEl = event.target;
+  const input = (formEl && formEl.querySelector("input")) || document.getElementById(`nestedReplyInput-${parentCommentId}`);
+  if (!input) return;
+
   const text = input.value.replace(/\r\n/g, "\n").trim();
   if (!text) return;
 
   const newNestedComment = {
     id: Date.now(),
-    post_id: postId,
+    post_id: numericPostId,
     user_id: currentUser.id,
     username: currentUser.username,
     content: text,
@@ -557,25 +650,25 @@ async function handleNestedReply(event, postId, parentCommentId) {
     replies: []
   };
 
-  const parentComment = findCommentInStore(postId, parentCommentId);
+  const parentComment = findCommentInStore(numericPostId, parentCommentId);
   if (parentComment) {
     parentComment.replies = parentComment.replies || [];
     parentComment.replies.push(newNestedComment);
   } else {
-    if (!localCommentsStore[postId]) localCommentsStore[postId] = [];
-    localCommentsStore[postId].push(newNestedComment);
+    if (!localCommentsStore[numericPostId]) localCommentsStore[numericPostId] = [];
+    localCommentsStore[numericPostId].push(newNestedComment);
+    localCommentsStore[postId] = localCommentsStore[numericPostId];
   }
   saveCommentsStore();
 
-  const parentPost = posts.find(p => p.id === postId);
+  const parentPost = posts.find(p => Number(p.id) === numericPostId);
   if (parentPost) {
     parentPost.comment_count = (parentPost.comment_count || 0) + 1;
   }
 
-  const label = document.getElementById(`comments-count-label-${postId}`);
-  if (label && parentPost) {
-    label.textContent = `${parentPost.comment_count} comments`;
-  }
+  document.querySelectorAll(`[id="comments-count-label-${postId}"], [id="comments-count-label-${numericPostId}"]`).forEach(label => {
+    if (parentPost) label.textContent = `${parentPost.comment_count} comments`;
+  });
 
   input.value = "";
   toggleReplyBox(parentCommentId);
@@ -583,11 +676,11 @@ async function handleNestedReply(event, postId, parentCommentId) {
   const postAuthorAvatarUrl = parentPost?.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost?.username || currentUser.username;
 
-  renderSortedAndNestedComments(postId, localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
+  renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId], postAuthorAvatarUrl, postAuthorName);
 
-  if (isRealBackendPost(postId)) {
+  if (isRealBackendPost(numericPostId)) {
     try {
-      const res = await fetch(`/api/posts/${postId}/comments`, {
+      const res = await fetch(`/api/posts/${numericPostId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text })

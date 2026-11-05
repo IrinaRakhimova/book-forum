@@ -1,3 +1,5 @@
+//demo stuff
+
 const CATEGORIES_MAP = {
   "All Literature": 0,
   "Classic Literature": 1,

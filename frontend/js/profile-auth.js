@@ -6,6 +6,8 @@ async function openProfile(username, defaultTab = "posts") {
   document.getElementById("forumView").classList.add("hidden");
   document.getElementById("profileView").classList.remove("hidden");
   const screenInd = document.getElementById("screenIndicator");
+  const feedEl = document.getElementById("feedContainer");
+    if (feedEl) feedEl.innerHTML = "";
   if (screenInd) screenInd.textContent = "SCREEN 3: MEMBER PROFILE & ARCHIVE";
 
   const isViewingSelf = Boolean(currentUser && currentUser.username === username);
@@ -116,6 +118,17 @@ async function switchProfileTab(tabName) {
   await renderProfilePosts();
   await renderProfileLikedPosts();
   renderStickyNotes();
+
+  // Remove duplicate post cards from whichever profile tab is currently hidden
+  const postsContainer = document.getElementById("profilePostsList") || document.getElementById("profileTabContent-posts");
+  const likedContainer = document.getElementById("profileLikedList") || document.getElementById("profileTabContent-liked");
+  if (tabName !== "posts" && postsContainer) postsContainer.innerHTML = "";
+  if (tabName !== "liked" && likedContainer) likedContainer.innerHTML = "";
+
+  // Populate any comment drawers that are already open on the active tab
+  expandedPostIds.forEach(pid => {
+    loadCommentsForPost(pid);
+  });
 }
 
 function updateProfileStatCounters(postsCount, likedCount, notesCount) {
@@ -192,6 +205,9 @@ async function renderProfilePosts() {
     </div>
   `;
   lucide.createIcons();
+  expandedPostIds.forEach(pid => {
+      loadCommentsForPost(pid);
+    });
 }
 
 async function renderProfileLikedPosts() {
@@ -234,6 +250,10 @@ async function renderProfileLikedPosts() {
     </div>
   `;
   lucide.createIcons();
+
+  expandedPostIds.forEach(pid => {
+      loadCommentsForPost(pid);
+    });
 }
 
 function renderStickyNotes() {
@@ -251,13 +271,16 @@ function renderStickyNotes() {
     });
   }
 
-  let accessibleNotes = stickyNotes.filter(n => {
-    if (n.author === currentProfileUser) {
-      return isViewingSelf ? true : !n.isPrivate;
-    }
-    if (isViewingSelf && n.author === currentUser.username) return true;
-    return !n.isPrivate;
-  });
+  const currentUN = currentUser ? currentUser.username.trim().toLowerCase() : "";
+  const profileUN = (currentProfileUser || "").trim().toLowerCase();
+
+    let accessibleNotes = stickyNotes.filter(n => {
+      const noteAuthor = (n.author || "").trim().toLowerCase();
+      if (isViewingSelf) {
+        return noteAuthor === currentUN || (noteAuthor === "" && isViewingSelf);
+      }
+      return noteAuthor === profileUN && !n.isPrivate;
+    });
 
   updateProfileStatCounters(null, null, accessibleNotes.length);
 
@@ -349,7 +372,10 @@ function renderStickyNotes() {
     const badgeBg = isDarkMode ? theme.darkBadgeBg : theme.badgeBg;
     const badgeText = isDarkMode ? theme.darkBadgeText : theme.badgeText;
 
-    const isOwner = Boolean(currentUser && n.author === currentUser.username);
+    const currentUN = currentUser ? currentUser.username.trim().toLowerCase() : "";
+    const noteAuthor = (n.author || "").trim().toLowerCase();
+    const isViewingSelf = Boolean(currentUser && currentProfileUser && currentProfileUser.trim().toLowerCase() === currentUN);
+    const isOwner = Boolean(currentUser && (noteAuthor === currentUN || (isViewingSelf && (noteAuthor === "" || noteAuthor === "clara_m"))));
     const cleanBookName = (n.book || "Dune — Frank Herbert").split("(")[0].trim();
 
     return `
@@ -1191,7 +1217,7 @@ function renderHeader() {
       <button onclick="openMessagesModal()" title="Private Messages" class="relative px-3 py-2 rounded-md bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold flex items-center gap-1.5 transition">
         <i data-lucide="mail" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">Messages</span>
-        ${unreadCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unread}</span>` : ""}
+        ${unreadCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unreadCount}</span>` : ""}
       </button>
 
       <button onclick="openProfile('${currentUser.username}')" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-apricot/70 hover:bg-apricot text-plum text-xs font-semibold transition">
