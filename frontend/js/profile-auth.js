@@ -573,22 +573,228 @@ function deleteStickyNote(noteId) {
 // ==========================================
 // PRIVATE MESSAGES (DIRECT MESSAGING)
 // ==========================================
+const BOT_AUTO_REPLY_PHRASES = [
+  "That's a sharp observation! I was just annotating a passage in",
+  "Completely agree. Feel free to check my public sticky notes on my profile",
+  "Fascinating point! We should start a dedicated thread on the main feed comparing"
+];
+
+function getAllNormalizedDmMessages() {
+  try {
+    const raw = localStorage.getItem("ll_private_messages");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        privateMessagesStore = parsed;
+      }
+    }
+  } catch (e) {}
+
+  const flat = [];
+  const seen = new Set();
+
+  Object.values(privateMessagesStore || {}).forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(m => {
+      if (!m || typeof m !== "object") return;
+      const text = String(m.text ?? m.content ?? "").trim();
+      if (!text) return;
+
+      // Strip out old automated bot replies
+      if (BOT_AUTO_REPLY_PHRASES.some(phrase => text.includes(phrase))) return;
+
+      const from = String(m.from ?? m.sender ?? "").trim();
+      const to = String(m.to ?? m.recipient ?? "").trim();
+      if (!from || !to) return;
+
+      // Ignore accidental self-messages or broken User # placeholders
+      if (from.toLowerCase() === to.toLowerCase()) return;
+      if (from.startsWith("User #") || to.startsWith("User #")) return;
+
+      const id = Number(m.id) || 0;
+      const dedupKey = `${id}|${from.toLowerCase()}|${to.toLowerCase()}|${text}`;
+      if (seen.has(dedupKey)) return;
+      seen.add(dedupKey);
+
+      flat.push({
+        id: id || Date.now(),
+        from,
+        to,
+        text,
+        time: m.time || m.created_at || "Just now",
+        // Seed DMs to "SELF" don't inflate unread count; real DMs stay unread until recipient reads them
+        read: to === "SELF" ? true : Boolean(m.read ?? m.is_read ?? false)
+      });
+    });
+  });
+
+  flat.sort((a, b) => (a.id || 0) - (b.id || 0));
+  return flat;
+}
+
+function saveFlatDmMessages(flatList) {
+  const grouped = {};
+  flatList.forEach(m => {
+    const key = m.to === "SELF" ? m.from : `${[m.from.toLowerCase(), m.to.toLowerCase()].sort().join("__")}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(m);
+  });
+  privateMessagesStore = grouped;
+  savePrivateMessagesStore();
+}
+
+function getUnifiedDmThreads() {
+  if (!currentUser || !currentUser.username) return {};
+  const myLower = currentUser.username.trim().toLowerCase();
+  const allMsgs = getAllNormalizedDmMessages();
+  const threads = {};
+
+  allMsgs.forEach(m => {
+    const fromLower = m.from.toLowerCase();
+    const toLower = m.to.toLowerCase();
+
+    let partnerName = null;
+    if (fromLower === myLower && toLower !== myLower && toLower !== "self") {
+      partnerName = m.to;
+    } else if (toLower === myLower && fromLower !== myLower) {
+      partnerName = m.from;
+    } else if (toLower === "self" && fromLower !== myLower) {
+      partnerName = m.from;
+    }
+
+    if (!partnerName) return;
+    const pLower = partnerName.trim().toLowerCase();
+    if (!pLower || pLower === myLower) return;
+
+    if (!threads[pLower]) {
+      threads[pLower] = {
+        partnerKey: pLower,
+        displayName: memberDirectory[pLower]?.username || partnerName.trim(),
+        messages: []
+      };
+    }
+    threads[pLower].messages.push(m);
+  });
+
+  return threads;
+}
+
+function getUnreadDmCount() {
+  if (!currentUser || !currentUser.username) return 0;
+  const myLower = currentUser.username.trim().toLowerCase();
+  const allMsgs = getAllNormalizedDmMessages();
+  let count = 0;
+
+  allMsgs.forEach(m => {
+    if (m.to.toLowerCase() === myLower && m.from.toLowerCase() !== myLower && !m.read) {
+      count++;
+    }
+  });
+  return count;
+}
+
+function markPartnerMessagesRead(partnerUsername) {
+  if (!currentUser || !partnerUsername) return;
+  const myLower = currentUser.username.trim().toLowerCase();
+  const pLower = partnerUsername.trim().toLowerCase();
+  const allMsgs = getAllNormalizedDmMessages();
+  let changed = false;
+
+  allMsgs.forEach(m => {
+    if (m.from.toLowerCase() === pLower && m.to.toLowerCase() === myLower && !m.read) {
+      m.read = true;
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    saveFlatDmMessages(allMsgs);
+  }
+}
+
+async function fetchBackendMessages() {
+  if (!currentUser) return;
+  try {
+    const res = await fetch("/api/messages");
+    if (!res.ok) return;
+    const apiMsgs = await res.json();
+    if (!Array.isArray(apiMsgs) || apiMsgs.length === 0) return;
+
+    const currentFlat = getAllNormalizedDmMessages();
+    const existingKeys = new Set(
+      currentFlat.map(m => `${m.from.toLowerCase()}|${m.to.toLowerCase()}|${m.text}`)
+    );
+
+    let added = false;
+    apiMsgs.forEach(m => {
+      const from = String(m.from ?? m.sender ?? "").trim();
+      const to = String(m.to ?? m.recipient ?? "").trim();
+      const text = String(m.text ?? m.content ?? "").trim();
+      if (!from || !to || !text) return;
+      if (BOT_AUTO_REPLY_PHRASES.some(p => text.includes(p))) return;
+
+      const key = `${from.toLowerCase()}|${to.toLowerCase()}|${text}`;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        currentFlat.push({
+          id: Number(m.id) || Date.now(),
+          from,
+          to,
+          text,
+          time: m.time || m.created_at || "Just now",
+          read: Boolean(m.read ?? m.is_read ?? false)
+        });
+        added = true;
+      }
+    });
+
+    if (added) {
+      saveFlatDmMessages(currentFlat);
+      const modal = document.getElementById("messagesModal");
+      if (modal && !modal.classList.contains("hidden")) {
+        renderDmModal();
+      }
+      renderHeader();
+    }
+  } catch (e) {}
+}
+
 function openMessagesModal(partnerUsername = null) {
   if (!currentUser) {
     openAuthModal("login");
     return;
   }
-  if (partnerUsername && partnerUsername !== currentUser.username) {
-    activeDmPartner = partnerUsername;
+
+  const myLower = currentUser.username.trim().toLowerCase();
+  const threads = getUnifiedDmThreads();
+
+  if (partnerUsername && partnerUsername.trim().toLowerCase() !== myLower) {
+    activeDmPartner = partnerUsername.trim();
+    // Opened directly via "Message @user" -> mark their incoming messages read
+    markPartnerMessagesRead(activeDmPartner);
+  } else {
+    // Opened via top header "Messages" button -> pick partner with unread messages first, or most recent
+    const sortedKeys = Object.keys(threads).sort((a, b) => {
+      const unreadA = threads[a].messages.filter(m => m.to.toLowerCase() === myLower && !m.read).length;
+      const unreadB = threads[b].messages.filter(m => m.to.toLowerCase() === myLower && !m.read).length;
+      if (unreadA !== unreadB) return unreadB - unreadA;
+      const lastA = threads[a].messages[threads[a].messages.length - 1]?.id || 0;
+      const lastB = threads[b].messages[threads[b].messages.length - 1]?.id || 0;
+      return lastB - lastA;
+    });
+
+    if (!activeDmPartner || activeDmPartner.trim().toLowerCase() === myLower || sortedKeys.length > 0) {
+      const topKey = sortedKeys[0];
+      activeDmPartner = topKey ? threads[topKey].displayName : "clara_m";
+    }
   }
+
   const modal = document.getElementById("messagesModal");
   if (!modal) return;
   modal.classList.remove("hidden");
 
-  const selectEl = document.getElementById("dmMemberSelect");
-  if (selectEl) selectEl.value = activeDmPartner;
-
   renderDmModal();
+  renderHeader();
 }
 
 function openMessagesWithUser(username) {
@@ -600,20 +806,20 @@ function openMessagesWithUser(username) {
 }
 
 function closeMessagesModal() {
+  if (currentUser && activeDmPartner) {
+    markPartnerMessagesRead(activeDmPartner);
+  }
   const modal = document.getElementById("messagesModal");
   if (modal) modal.classList.add("hidden");
   renderHeader();
 }
 
 function selectDmConversation(username) {
-  activeDmPartner = username;
-  if (!privateMessagesStore[username]) {
-    privateMessagesStore[username] = [];
-  }
-  privateMessagesStore[username].forEach(m => {
-    if (m.from === username) m.read = true;
-  });
-  savePrivateMessagesStore();
+  if (!username || !currentUser) return;
+  if (username.trim().toLowerCase() === currentUser.username.trim().toLowerCase()) return;
+
+  activeDmPartner = username.trim();
+  markPartnerMessagesRead(activeDmPartner);
   renderDmModal();
   renderHeader();
 }
@@ -622,68 +828,104 @@ function renderDmModal() {
   const threadsList = document.getElementById("dmThreadsList");
   const headerEl = document.getElementById("dmActiveHeader");
   const messagesEl = document.getElementById("dmMessagesContainer");
-  if (!threadsList || !headerEl || !messagesEl) return;
+  if (!threadsList || !headerEl || !messagesEl || !currentUser) return;
 
-  if (!privateMessagesStore[activeDmPartner]) {
-    privateMessagesStore[activeDmPartner] = [];
+  const myLower = currentUser.username.trim().toLowerCase();
+  const threads = getUnifiedDmThreads();
+
+  // Never allow currentUser to be activeDmPartner
+  if (!activeDmPartner || activeDmPartner.trim().toLowerCase() === myLower) {
+    const firstKey = Object.keys(threads)[0];
+    activeDmPartner = firstKey ? threads[firstKey].displayName : "clara_m";
   }
 
-  // Mark messages from the active partner as read
-  privateMessagesStore[activeDmPartner].forEach(m => {
-    if (m.from === activeDmPartner) m.read = true;
-  });
-  savePrivateMessagesStore();
+  const activePLower = activeDmPartner.trim().toLowerCase();
+  if (!threads[activePLower]) {
+    threads[activePLower] = {
+      partnerKey: activePLower,
+      displayName: activeDmPartner.trim(),
+      messages: []
+    };
+  }
 
-  const allPartners = Array.from(new Set([activeDmPartner, ...Object.keys(privateMessagesStore)]));
+  // Sort sidebar partners: unread threads first, then most recent message first
+  const sortedPartnerKeys = Object.keys(threads)
+    .filter(k => k !== myLower)
+    .sort((a, b) => {
+      const unreadA = threads[a].messages.filter(m => m.to.toLowerCase() === myLower && !m.read).length;
+      const unreadB = threads[b].messages.filter(m => m.to.toLowerCase() === myLower && !m.read).length;
+      if (unreadA !== unreadB) return unreadB - unreadA;
+      const lastA = threads[a].messages[threads[a].messages.length - 1]?.id || 0;
+      const lastB = threads[b].messages[threads[b].messages.length - 1]?.id || 0;
+      return lastB - lastA;
+    });
 
-  threadsList.innerHTML = allPartners.map(partner => {
-    const pLower = (partner || "").trim().toLowerCase();
-    const cachedAvatar = localStorage.getItem(`ll_avatar_${pLower}`);
+  // Keep the dropdown synced with all available partners (excluding self)
+  const selectEl = document.getElementById("dmMemberSelect");
+  if (selectEl) {
+    const allSelectUsers = Array.from(
+      new Set([...sortedPartnerKeys.map(k => threads[k].displayName), ...Object.keys(memberDirectory)])
+    ).filter(u => u.trim().toLowerCase() !== myLower);
 
-    // Fall back strictly to memberDirectory or default stock photo—NEVER current user's avatar
-    const directoryEntry = memberDirectory[partner] || {};
-    const partnerAvatar = cachedAvatar || directoryEntry.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
-    const partnerRank = directoryEntry.rank || "Club Member";
+    selectEl.innerHTML = allSelectUsers
+      .map(u => {
+        const rank = memberDirectory[u]?.rank || "Club Member";
+        const isSel = u.trim().toLowerCase() === activePLower ? "selected" : "";
+        return `<option value="${escapeHtml(u)}" ${isSel}>@${escapeHtml(u)} — ${escapeHtml(rank)}</option>`;
+      })
+      .join("");
+  }
 
-    // Group messages bilaterally for preview/unread counting
-    const partnerMsgs = (privateMessagesStore[partner] || []).filter(m =>
-      m.from === partner || m.to === partner || m.from === "SELF"
-    );
-    const lastMsg = partnerMsgs[partnerMsgs.length - 1];
-    const unread = partnerMsgs.filter(m => m.from === partner && !m.read).length;
-    const isActive = partner === activeDmPartner;
+  threadsList.innerHTML = sortedPartnerKeys.map(pKey => {
+    const thread = threads[pKey];
+    const partner = thread.displayName;
+    const cachedAvatar = localStorage.getItem(`ll_avatar_${pKey}`);
+    const dirEntry = memberDirectory[partner] || memberDirectory[pKey] || {};
+    const partnerAvatar =
+      cachedAvatar ||
+      dirEntry.avatar ||
+      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
+
+    const msgs = thread.messages;
+    const lastMsg = msgs[msgs.length - 1];
+    const unread = msgs.filter(m => m.to.toLowerCase() === myLower && m.from.toLowerCase() === pKey && !m.read).length;
+    const isActive = pKey === activePLower;
 
     return `
       <button
         type="button"
-        onclick="selectDmConversation('${partner}')"
+        onclick="selectDmConversation('${partner.replace(/'/g, "\\'")}')"
         class="w-full p-3 text-left flex items-center gap-2.5 transition ${isActive ? 'bg-apricot/65 font-semibold' : 'hover:bg-apricot/30'}"
       >
         <img src="${partnerAvatar}" alt="${escapeHtml(partner)}" class="w-9 h-9 rounded-full object-cover shrink-0" />
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-plum truncate">@${escapeHtml(partner)}</span>
-            ${unread > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold">${unread}</span>` : ""}
+            ${unread > 0 ? `<span class="w-5 h-5 flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">${unread}</span>` : ""}
           </div>
-          <p class="text-[11px] text-plum/65 truncate">${escapeHtml(lastMsg ? (lastMsg.text || lastMsg.content) : `Start a chat with @${partner}`)}</p>
+          <p class="text-[11px] text-plum/65 truncate">${escapeHtml(lastMsg ? lastMsg.text : `Start a chat with @${partner}`)}</p>
         </div>
       </button>
     `;
   }).join("");
 
-  const activePLower = (activeDmPartner || "").trim().toLowerCase();
+  const activeThread = threads[activePLower];
+  const activeDisplayName = activeThread.displayName;
   const cachedActiveAvatar = localStorage.getItem(`ll_avatar_${activePLower}`);
-  const activeDirectoryEntry = memberDirectory[activeDmPartner] || {};
-  const activeAvatar = cachedActiveAvatar || activeDirectoryEntry.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
-  const activeRank = activeDirectoryEntry.rank || "Literary Lion";
-  const activeBook = activeDirectoryEntry.currentBook || "Dune — Frank Herbert";
+  const activeDir = memberDirectory[activeDisplayName] || memberDirectory[activePLower] || {};
+  const activeAvatar =
+    cachedActiveAvatar ||
+    activeDir.avatar ||
+    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
+  const activeRank = activeDir.rank || "Literary Lion";
+  const activeBook = localStorage.getItem(`ll_book_${activePLower}`) || activeDir.currentBook || "Dune — Frank Herbert";
 
   headerEl.innerHTML = `
     <div class="flex items-center gap-2.5">
-      <img src="${activeAvatar}" alt="${escapeHtml(activeDmPartner)}" class="w-8 h-8 rounded-full object-cover" />
+      <img src="${activeAvatar}" alt="${escapeHtml(activeDisplayName)}" class="w-8 h-8 rounded-full object-cover" />
       <div>
         <div class="flex items-center gap-1.5">
-          <span class="text-xs font-bold text-plum">@${escapeHtml(activeDmPartner)}</span>
+          <span class="text-xs font-bold text-plum">@${escapeHtml(activeDisplayName)}</span>
           <span class="px-2 py-0.2 rounded bg-apricot/70 text-plum text-[10px] font-semibold">${escapeHtml(activeRank)}</span>
         </div>
         <p class="text-[10px] text-plum/60">Currently Reading: ${escapeHtml(activeBook)}</p>
@@ -691,34 +933,30 @@ function renderDmModal() {
     </div>
     <button
       type="button"
-      onclick="closeMessagesModal(); openProfile('${activeDmPartner}');"
+      onclick="closeMessagesModal(); openProfile('${activeDisplayName.replace(/'/g, "\\'")}');"
       class="px-2.5 py-1 rounded-lg border border-plum/20 hover:bg-apricot/40 text-[11px] font-semibold text-plum transition"
     >
       View Profile
     </button>
   `;
 
-  // Group messages bilaterally for the active thread view
-  const activeMsgs = (privateMessagesStore[activeDmPartner] || []).filter(m =>
-    m.from === activeDmPartner || m.to === activeDmPartner || m.from === "SELF"
-  );
-
+  const activeMsgs = activeThread.messages || [];
   if (activeMsgs.length === 0) {
     messagesEl.innerHTML = `
       <div class="h-full flex flex-col items-center justify-center text-center p-6 text-plum/55">
-        <p class="font-serif text-base text-plum mb-1">Begin correspondence with @${escapeHtml(activeDmPartner)}</p>
-        <p class="text-xs">Ask about "${escapeHtml(activeBook || 'their reading shelf')}" or share a book recommendation.</p>
+        <p class="font-serif text-base text-plum mb-1">Begin correspondence with @${escapeHtml(activeDisplayName)}</p>
+        <p class="text-xs">Ask about "${escapeHtml(activeBook)}" or share a book recommendation.</p>
       </div>
     `;
   } else {
     messagesEl.innerHTML = activeMsgs.map(m => {
-      const isMe = m.from === currentUser.username || m.from === "SELF";
+      const isMe = m.from.toLowerCase() === myLower;
       return `
         <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
           <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs leading-relaxed ${isMe ? 'bg-plum text-peach rounded-br-xs' : 'bg-apricot/60 text-plum rounded-bl-xs'}">
-            ${escapeHtml(m.text || m.content)}
+            ${escapeHtml(m.text)}
           </div>
-          <span class="text-[10px] text-plum/45 mt-1 px-1">${isMe ? 'You' : '@' + escapeHtml(m.from)} • ${escapeHtml(m.time || "Just now")}</span>
+          <span class="text-[10px] text-plum/45 mt-1 px-1">${isMe ? 'You' : '@' + escapeHtml(m.from)} • ${escapeHtml(m.time)}</span>
         </div>
       `;
     }).join("");
@@ -730,43 +968,66 @@ function renderDmModal() {
 
 async function handleSendPrivateMessage(event) {
   event.preventDefault();
-  if (!currentUser) return;
+  if (!currentUser || !activeDmPartner) return;
 
   const input = document.getElementById("dmMessageInput");
   const text = input ? input.value.trim() : "";
   if (!text) return;
 
+  const myName = currentUser.username.trim();
+  const targetPartner = activeDmPartner.trim();
+  if (myName.toLowerCase() === targetPartner.toLowerCase()) return;
+
   if (input) input.value = "";
 
-  if (!privateMessagesStore[activeDmPartner]) {
-    privateMessagesStore[activeDmPartner] = [];
-  }
+  // Mark any incoming messages from this partner as read since we are replying
+  markPartnerMessagesRead(targetPartner);
 
-  // Push user message locally
-  privateMessagesStore[activeDmPartner].push({
+  const allMsgs = getAllNormalizedDmMessages();
+  allMsgs.push({
     id: Date.now(),
-    from: currentUser.username,
-    to: activeDmPartner,
+    from: myName,
+    to: targetPartner,
     text,
     time: "Just now",
-    read: true
+    // Set read: false so the RECIPIENT gets the red notification ball when they view/log in!
+    read: false
   });
 
-  savePrivateMessagesStore();
+  saveFlatDmMessages(allMsgs);
   renderDmModal();
+  renderHeader();
 
-  // Send to backend SQLite
   try {
-    const res = await fetch("/api/messages", {
+    await fetch("/api/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: activeDmPartner, content: text })
+      body: JSON.stringify({
+        to: targetPartner,
+        recipient: targetPartner,
+        text: text,
+        content: text
+      })
     });
-    if (res.ok) {
-      await fetchBackendMessages();
-    }
   } catch (e) {}
 }
+
+// Live sync across tabs & backend polling for unread badge notifications
+window.addEventListener("storage", (e) => {
+  if (e.key === "ll_private_messages" && currentUser) {
+    const modal = document.getElementById("messagesModal");
+    if (modal && !modal.classList.contains("hidden")) {
+      renderDmModal();
+    }
+    renderHeader();
+  }
+});
+
+setInterval(() => {
+  if (currentUser) {
+    fetchBackendMessages();
+  }
+}, 4000);
 
 // ==========================================
 // OWASP AVATAR UPLOAD, CROPPER & PROFILE SAVE
