@@ -830,14 +830,19 @@ async function handleCreatePost(event) {
 
     if (res.status === 400 || res.status === 422) {
       let errMsg = "Validation failed: Please check your title (max 100 characters) and content.";
+      const text = await res.text();
       try {
-        const errData = await res.json();
+        const errData = JSON.parse(text);
         errMsg = errData.error || errData.message || errMsg;
       } catch (_) {
-        const txt = await res.text();
-        if (txt) errMsg = txt;
+        if (text) errMsg = text;
       }
       showNewPostValidationError(errMsg);
+      return;
+    }
+
+    if (!res.ok) {
+      showNewPostValidationError(`Could not create discussion (${res.status}). Please try again.`);
       return;
     }
 
@@ -982,7 +987,10 @@ async function saveEditPost(event, postId) {
         }
         return;
       }
-    } catch (e) {}
+    } catch (e) {
+      alert("Could not update discussion. Please try again.");
+      return;
+    }
   }
 
   post.title = newTitle;
@@ -1046,30 +1054,36 @@ async function handleDeletePost(postId) {
 
   if (hasComments) {
     if (!confirm("This discussion has comments. Deleting it will keep the title, tags, and comments, but clear the post content. Continue?")) return;
-    post.content = "[Deleted by author]";
-    editedPostsStore[postId] = { ...(editedPostsStore[postId] || {}), content: "[Deleted by author]" };
-    localStorage.setItem("ll_edited_posts", JSON.stringify(editedPostsStore));
     if (isRealBackendPost(postId)) {
       try {
-        await fetch(`/api/posts/${postId}`, {
+        await checkedFetch(`/api/posts/${postId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: "[Deleted by author]" })
         });
-      } catch (e) {}
+      } catch (e) {
+        alert(e.message);
+        return;
+      }
     }
+    post.content = "[Deleted by author]";
+    editedPostsStore[postId] = { ...(editedPostsStore[postId] || {}), content: "[Deleted by author]" };
+    localStorage.setItem("ll_edited_posts", JSON.stringify(editedPostsStore));
   } else {
     if (!confirm("Are you sure you want to delete this discussion?")) return;
+    if (isRealBackendPost(postId)) {
+      try {
+        await checkedFetch(`/api/posts/${postId}`, { method: "DELETE" });
+      } catch (e) {
+        alert(e.message);
+        return;
+      }
+    }
     deletedPostIds.add(postId);
     localStorage.setItem("ll_deleted_posts", JSON.stringify(Array.from(deletedPostIds)));
     posts = posts.filter(p => p.id !== postId);
     localCreatedPosts = localCreatedPosts.filter(p => p.id !== postId);
     myCreatedPostIds.delete(postId);
-    if (isRealBackendPost(postId)) {
-      try {
-        await fetch(`/api/posts/${postId}`, { method: "DELETE" });
-      } catch (e) {}
-    }
   }
 
   renderFeedItems(posts);
@@ -1100,6 +1114,23 @@ async function handleLike(postId) {
   }
 
   const store = localPostLikesStore[postId];
+  if (isRealBackendPost(postId)) {
+    try {
+      if (store.user_liked) {
+        await checkedFetch(`/api/posts/${postId}/reaction`, { method: "DELETE" });
+      } else {
+        await checkedFetch(`/api/posts/${postId}/reaction`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_like: true })
+        });
+      }
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
+
   if (store.user_liked) {
     store.user_liked = false;
     store.like_count = Math.max(0, store.like_count - 1);
@@ -1139,20 +1170,6 @@ async function handleLike(postId) {
     renderProfileLikedPosts();
   }
 
-  // Matches routes.go: /api/posts/{id}/reaction (singular)
-  if (isRealBackendPost(postId)) {
-    try {
-      if (!store.user_liked && !store.user_disliked) {
-        await fetch(`/api/posts/${postId}/reaction`, { method: "DELETE" });
-      } else {
-        await fetch(`/api/posts/${postId}/reaction`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ is_like: store.user_liked })
-        });
-      }
-    } catch (e) {}
-  }
 }
 
 async function handleDislike(postId) {
@@ -1173,6 +1190,23 @@ async function handleDislike(postId) {
   }
 
   const store = localPostLikesStore[postId];
+  if (isRealBackendPost(postId)) {
+    try {
+      if (store.user_disliked) {
+        await checkedFetch(`/api/posts/${postId}/reaction`, { method: "DELETE" });
+      } else {
+        await checkedFetch(`/api/posts/${postId}/reaction`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_like: false })
+        });
+      }
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
+
   if (store.user_disliked) {
     store.user_disliked = false;
     store.dislikes = Math.max(0, store.dislikes - 1);
@@ -1212,18 +1246,4 @@ async function handleDislike(postId) {
     renderProfileLikedPosts();
   }
 
-  // Matches routes.go: /api/posts/{id}/reaction (singular)
-  if (isRealBackendPost(postId)) {
-    try {
-      if (!store.user_disliked && !store.user_liked) {
-        await fetch(`/api/posts/${postId}/reaction`, { method: "DELETE" });
-      } else {
-        await fetch(`/api/posts/${postId}/reaction`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ is_like: false })
-        });
-      }
-    } catch (e) {}
-  }
 }

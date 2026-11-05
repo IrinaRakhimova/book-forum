@@ -259,3 +259,12 @@ function verifyImageUrlLoads(url) {
     testImg.src = trimmed;
   });
 }
+
+// Check HTTP errors explicitly: fetch only rejects on network failures.
+async function checkedFetch(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    throw new Error(`Request failed (${response.status}). Please try again.`);
+  }
+  return response;
+}

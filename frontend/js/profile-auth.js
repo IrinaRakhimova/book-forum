@@ -1053,20 +1053,17 @@ async function handleAuthSubmit(event) {
     return;
   }
 
-  if (res.ok || res.redirected) {
+  if (res.ok) {
     closeAuthModal();
     await syncWithBackend();
     renderHeader();
     await fetchAndRenderFeed();
   } else {
-    let msg = "Authentication failed.";
+    let msg = await res.text() || "Authentication failed.";
     try {
-      const data = await res.json();
+      const data = JSON.parse(msg);
       msg = data.error || data.message || msg;
-    } catch (_) {
-      const txt = await res.text();
-      if (txt) msg = txt;
-    }
+    } catch (_) {}
     if (errorBox) {
       errorBox.textContent = msg;
       errorBox.classList.remove("hidden");
@@ -1076,8 +1073,11 @@ async function handleAuthSubmit(event) {
 
 async function handleLogout() {
   try {
-    await fetch("/logout", { method: "POST" });
-  } catch (e) {}
+    await checkedFetch("/logout", { method: "POST" });
+  } catch (e) {
+    alert(e.message);
+    return;
+  }
   currentUser = null;
   myCreatedPostIds.clear();
   currentOwnerFilter = "all";

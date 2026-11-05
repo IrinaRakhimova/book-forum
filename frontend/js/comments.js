@@ -391,6 +391,23 @@ async function handleCommentLike(commentId, postId, authorAvatar) {
   const parentPost = posts.find(p => Number(p.id) === numericPostId) || {};
   const isPostAuthor = Boolean(currentUser && (parentPost.user_id === currentUser.id || parentPost.username === currentUser.username));
 
+  if (isRealBackendComment(commentId)) {
+    try {
+      if (commentObj.isLiked) {
+        await checkedFetch(`/api/comments/${commentId}/reaction`, { method: "DELETE" });
+      } else {
+        await checkedFetch(`/api/comments/${commentId}/reaction`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_like: true })
+        });
+      }
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
+
   if (commentObj.isLiked) {
     commentObj.isLiked = false;
     commentObj.like_count = Math.max(0, (commentObj.like_count || 1) - 1);
@@ -410,20 +427,6 @@ async function handleCommentLike(commentId, postId, authorAvatar) {
   const postAuthorAvatarUrl = parentPost.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost.username || currentUser.username;
   renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId] || localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
-
-  if (isRealBackendComment(commentId)) {
-    try {
-      if (!commentObj.isLiked && !commentObj.isDisliked) {
-        await fetch(`/api/comments/${commentId}/reaction`, { method: "DELETE" });
-      } else {
-        await fetch(`/api/comments/${commentId}/reaction`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ is_like: true })
-        });
-      }
-    } catch (e) {}
-  }
 }
 
 async function handleCommentDislike(commentId, postId, authorAvatar) {
@@ -438,6 +441,23 @@ async function handleCommentDislike(commentId, postId, authorAvatar) {
 
   const parentPost = posts.find(p => Number(p.id) === numericPostId) || {};
   const isPostAuthor = Boolean(currentUser && (parentPost.user_id === currentUser.id || parentPost.username === currentUser.username));
+
+  if (isRealBackendComment(commentId)) {
+    try {
+      if (commentObj.isDisliked) {
+        await checkedFetch(`/api/comments/${commentId}/reaction`, { method: "DELETE" });
+      } else {
+        await checkedFetch(`/api/comments/${commentId}/reaction`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ is_like: false })
+        });
+      }
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
 
   if (commentObj.isDisliked) {
     commentObj.isDisliked = false;
@@ -458,20 +478,6 @@ async function handleCommentDislike(commentId, postId, authorAvatar) {
   const postAuthorAvatarUrl = parentPost.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost.username || currentUser.username;
   renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId] || localCommentsStore[postId], postAuthorAvatarUrl, postAuthorName);
-
-  if (isRealBackendComment(commentId)) {
-    try {
-      if (!commentObj.isDisliked && !commentObj.isLiked) {
-        await fetch(`/api/comments/${commentId}/reaction`, { method: "DELETE" });
-      } else {
-        await fetch(`/api/comments/${commentId}/reaction`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ is_like: false })
-        });
-      }
-    } catch (e) {}
-  }
 }
 
 async function handleDeleteComment(postId, commentId) {
@@ -485,6 +491,15 @@ async function handleDeleteComment(postId, commentId) {
   if (!target || (target.username !== currentUser.username && target.user_id !== currentUser.id)) return;
 
   if (!confirm("Are you sure you want to delete this comment?")) return;
+
+  if (isRealBackendComment(commentId)) {
+    try {
+      await checkedFetch(`/api/comments/${commentId}`, { method: "DELETE" });
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
 
   const commentsList = localCommentsStore[numericPostId] || localCommentsStore[postId] || [];
   const updatedList = removeCommentRecursive(commentsList, commentId);
@@ -504,12 +519,6 @@ async function handleDeleteComment(postId, commentId) {
   const postAuthorAvatarUrl = parentPost?.avatar_url || currentUser.avatar;
   const postAuthorName = parentPost?.username || currentUser.username;
   renderSortedAndNestedComments(numericPostId, updatedList, postAuthorAvatarUrl, postAuthorName);
-
-  if (isRealBackendComment(commentId)) {
-    try {
-      await fetch(`/api/comments/${commentId}`, { method: "DELETE" });
-    } catch (e) {}
-  }
 }
 
 function removeCommentRecursive(comments, targetId) {
@@ -559,7 +568,7 @@ async function handleReply(event, postId) {
 
   if (isRealBackendPost(numericPostId)) {
     try {
-      const res = await fetch(`/api/posts/${numericPostId}/comments`, {
+      const res = await checkedFetch(`/api/posts/${numericPostId}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text })
@@ -589,7 +598,11 @@ async function handleReply(event, postId) {
         );
         return;
       }
-    } catch (e) {}
+    } catch (e) {
+      input.value = text;
+      alert(e.message);
+      return;
+    }
   }
 
   const newComment = {
@@ -637,6 +650,23 @@ async function handleNestedReply(event, postId, parentCommentId) {
   const text = input.value.replace(/\r\n/g, "\n").trim();
   if (!text) return;
 
+  if (isRealBackendPost(numericPostId)) {
+    try {
+      const res = await checkedFetch(`/api/posts/${numericPostId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text })
+      });
+      if (res.ok) {
+        const created = await res.json();
+        if (created && created.id) backendCommentIds.add(Number(created.id));
+      }
+    } catch (e) {
+      alert(e.message);
+      return;
+    }
+  }
+
   const newNestedComment = {
     id: Date.now(),
     post_id: numericPostId,
@@ -677,18 +707,4 @@ async function handleNestedReply(event, postId, parentCommentId) {
   const postAuthorName = parentPost?.username || currentUser.username;
 
   renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId], postAuthorAvatarUrl, postAuthorName);
-
-  if (isRealBackendPost(numericPostId)) {
-    try {
-      const res = await fetch(`/api/posts/${numericPostId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: text })
-      });
-      if (res.ok) {
-        const created = await res.json();
-        if (created && created.id) backendCommentIds.add(Number(created.id));
-      }
-    } catch (e) {}
-  }
 }
