@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS posts (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME,
     deleted_at DATETIME,
-    
+
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS comments (
 
     FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    
+
     FOREIGN KEY (parent_comment_id, post_id) REFERENCES comments(id, post_id)
 );
 
@@ -81,6 +81,20 @@ CREATE TABLE IF NOT EXISTS comment_reactions (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS private_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id INTEGER NOT NULL,
+    receiver_id INTEGER NOT NULL,
+    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+    is_read BOOLEAN NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_private_messages_conversation
+ON private_messages(sender_id, receiver_id, created_at ASC);
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id
 ON sessions(user_id);

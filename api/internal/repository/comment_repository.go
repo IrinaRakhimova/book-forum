@@ -52,15 +52,15 @@ func (r *CommentRepository) Create(ctx context.Context, comment models.CreateCom
 
 	query := `
 		INSERT INTO comments (
-			post_id, 
-			user_id, 
+			post_id,
+			user_id,
 			parent_comment_id,
 			content,
 			is_deleted,
 			created_at,
 			updated_at,
 			deleted_at
-		) 
+		)
 		VALUES (?, ?, ?, ?, 0, CURRENT_TIMESTAMP, NULL, NULL);
 	`
 
@@ -117,17 +117,19 @@ func (r *CommentRepository) GetByPostID(ctx context.Context, options models.Comm
 	offset := options.Page * options.Size
 
 	query := `
-		SELECT 
-			c.id, 
+		SELECT
+			c.id,
 			c.post_id,
-			c.user_id, 
+			c.user_id,
+			u.username,
 			c.parent_comment_id,
-			c.content, 
-			c.is_deleted, 
-			c.created_at, 
-			c.updated_at, 
-			c.deleted_at 
+			c.content,
+			c.is_deleted,
+			c.created_at,
+			c.updated_at,
+			c.deleted_at
 		FROM comments c
+		JOIN users u ON c.user_id = u.id
 		WHERE c.post_id = ?
 		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
@@ -148,6 +150,7 @@ func (r *CommentRepository) GetByPostID(ctx context.Context, options models.Comm
 			&comment.ID,
 			&comment.PostID,
 			&comment.UserID,
+			&comment.Username,
 			&comment.ParentCommentID,
 			&comment.Content,
 			&comment.IsDeleted,
@@ -182,17 +185,19 @@ func (r *CommentRepository) GetByPostID(ctx context.Context, options models.Comm
 
 func (r *CommentRepository) GetByID(ctx context.Context, id int64) (models.Comment, error) {
 	query := `
-		SELECT 
-			id, 
+		SELECT
+			id,
 			post_id,
-			user_id, 
+			user_id,
+			username,
 			parent_comment_id,
-			content, 
-			is_deleted, 
-			created_at, 
-			updated_at, 
-			deleted_at 
+			content,
+			is_deleted,
+			created_at,
+			updated_at,
+			deleted_at
 		FROM comments
+		JOIN users u ON c.user_id = u.id
 		WHERE id = ?;
 	`
 
@@ -204,6 +209,7 @@ func (r *CommentRepository) GetByID(ctx context.Context, id int64) (models.Comme
 		&comment.ID,
 		&comment.PostID,
 		&comment.UserID,
+		&comment.Username,
 		&comment.ParentCommentID,
 		&comment.Content,
 		&comment.IsDeleted,
@@ -245,7 +251,7 @@ func (r *CommentRepository) loadCommentRelations(ctx context.Context, comment *m
 
 func (r *CommentRepository) getReactionCountsByCommentID(ctx context.Context, commentID int64) (int, int, error) {
 	query := `
-		SELECT 
+		SELECT
 			COUNT(CASE WHEN is_like = 1 THEN 1 END),
 			COUNT(CASE WHEN is_like = 0 THEN 1 END)
 		FROM comment_reactions
@@ -265,8 +271,8 @@ func (r *CommentRepository) getReactionCountsByCommentID(ctx context.Context, co
 
 func (r *CommentRepository) getCommentCountByCommentID(ctx context.Context, commentID int64) (int, error) {
 	query := `
-		SELECT COUNT(*) 
-		FROM comments 
+		SELECT COUNT(*)
+		FROM comments
 		WHERE parent_comment_id = ?;
 	`
 
@@ -304,9 +310,9 @@ func (r *CommentRepository) Update(ctx context.Context, comment models.UpdateCom
 
 	if comment.Content != nil {
 		query := `
-			UPDATE comments 
-			SET 
-				content = COALESCE(?, content), 
+			UPDATE comments
+			SET
+				content = COALESCE(?, content),
 				updated_at = COALESCE(CURRENT_TIMESTAMP, updated_at)
 			WHERE id = ?;
 		`
@@ -361,7 +367,7 @@ func (r *CommentRepository) Delete(ctx context.Context, commentID, userID int64)
 	if err != nil {
 		return err
 	}
-	
+
 	if childCount > 0 {
 		query := `
 			UPDATE comments
@@ -371,7 +377,7 @@ func (r *CommentRepository) Delete(ctx context.Context, commentID, userID int64)
 				updated_at = CURRENT_TIMESTAMP
 			WHERE id = ? AND is_deleted = 0;
 		`
-	
+
 		_, err := tx.ExecContext(ctx, query, commentID)
 		if err != nil {
 			return err

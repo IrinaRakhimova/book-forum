@@ -36,14 +36,14 @@ func (r *PostRepository) Create(ctx context.Context, post models.CreatePostReque
 	// Insert the main post data into the posts table.
 	query := `
 		INSERT INTO posts (
-			user_id, 
-			title, 
+			user_id,
+			title,
 			content,
 			is_deleted,
 			created_at,
 			updated_at,
 			deleted_at
-		) 
+		)
 		VALUES (?, ?, ?, 0, CURRENT_TIMESTAMP, NULL, NULL);
 	`
 
@@ -94,16 +94,18 @@ func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOpti
 	offset := options.Page * options.Size
 
 	query := `
-		SELECT 
-			p.id, 
-			p.user_id, 
-			p.title, 
-			p.content, 
-			p.is_deleted, 
-			p.created_at, 
-			p.updated_at, 
-			p.deleted_at 
+		SELECT
+			p.id,
+			p.user_id,
+			u.username,
+			p.title,
+			p.content,
+			p.is_deleted,
+			p.created_at,
+			p.updated_at,
+			p.deleted_at
 		FROM posts p
+		JOIN users u ON p.user_id = u.id
 		` + where + `
 		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
@@ -125,6 +127,7 @@ func (r *PostRepository) GetAll(ctx context.Context, options models.PostListOpti
 		err := rows.Scan(
 			&post.ID,
 			&post.UserID,
+			&post.Username,
 			&post.Title,
 			&post.Content,
 			&post.IsDeleted,
@@ -198,10 +201,10 @@ func (r *PostRepository) Update(ctx context.Context, post models.UpdatePostReque
 	// Update the data and the timestamp (updated_at) even if only the categories are changed
 	if post.Title != nil || post.Content != nil || post.CategoryIDs != nil {
 		query := `
-			UPDATE posts 
-			SET 
-				title = COALESCE(?, title), 
-				content = COALESCE(?, content), 
+			UPDATE posts
+			SET
+				title = COALESCE(?, title),
+				content = COALESCE(?, content),
 				updated_at = COALESCE(CURRENT_TIMESTAMP, updated_at)
 			WHERE id = ?;
 		`
@@ -298,8 +301,8 @@ func (r *PostRepository) CountAll(ctx context.Context, options models.PostListOp
 
 func (r *PostRepository) CountByTitle(ctx context.Context, title string) (int, error) {
 	query := `
-		SELECT COUNT(*) 
-		FROM posts 
+		SELECT COUNT(*)
+		FROM posts
 		WHERE title LIKE ?;
 	`
 

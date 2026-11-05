@@ -12,15 +12,16 @@ import (
 
 func (r *PostRepository) getPostByID(ctx context.Context, id int64) (models.Post, error) {
 	query := `
-		SELECT id, user_id, title, content, is_deleted, created_at, updated_at, deleted_at 
-		FROM posts 
-		WHERE id = ?;
+		SELECT p.id, p.user_id, u.username, p.title, p.content, p.is_deleted, p.created_at, p.updated_at, p.deleted_at
+		FROM posts p
+		JOIN users u ON p.user_id = u.id
+		WHERE p.id = ?;
 	`
 
 	row := r.db.QueryRowContext(ctx, query, id)
 	post := models.Post{}
 
-	err := row.Scan(&post.ID, &post.UserID, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
+	err := row.Scan(&post.ID, &post.UserID, &post.Username, &post.Title, &post.Content, &post.IsDeleted, &post.CreatedAt, &post.UpdatedAt, &post.DeletedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Post{}, errs.ErrPostNotFound
@@ -63,8 +64,8 @@ func (r *PostRepository) loadPostRelations(ctx context.Context, post *models.Pos
 
 func (r *PostRepository) getCategoryIDsByPostID(ctx context.Context, postID int64) ([]int64, error) {
 	query := `
-		SELECT category_id 
-		FROM post_categories 
+		SELECT category_id
+		FROM post_categories
 		WHERE post_id = ?;
 	`
 
@@ -96,7 +97,7 @@ func (r *PostRepository) getCategoryIDsByPostID(ctx context.Context, postID int6
 
 func (r *PostRepository) getReactionCountsByPostID(ctx context.Context, postID int64) (int, int, error) {
 	query := `
-		SELECT 
+		SELECT
 			COUNT(CASE WHEN is_like = 1 THEN 1 END),
 			COUNT(CASE WHEN is_like = 0 THEN 1 END)
 		FROM post_reactions
@@ -116,8 +117,8 @@ func (r *PostRepository) getReactionCountsByPostID(ctx context.Context, postID i
 
 func (r *PostRepository) getCommentCountByPostID(ctx context.Context, postID int64) (int, error) {
 	query := `
-		SELECT COUNT(*) 
-		FROM comments 
+		SELECT COUNT(*)
+		FROM comments
 		WHERE post_id = ?;
 	`
 
@@ -133,14 +134,15 @@ func (r *PostRepository) getCommentCountByPostID(ctx context.Context, postID int
 
 func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (models.PostDetails, error) {
 	query := `
-		SELECT 
-			p.id, 
-			p.user_id, 
-			p.title, 
-			p.content, 
-			p.is_deleted, 
-			p.created_at, 
-			p.updated_at, 
+		SELECT
+			p.id,
+			p.user_id,
+		 	u.username,
+			p.title,
+			p.content,
+			p.is_deleted,
+			p.created_at,
+			p.updated_at,
 			p.deleted_at,
 			(
 				SELECT COUNT(*)
@@ -153,6 +155,7 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 				WHERE post_id = p.id AND is_like = 0
 			) AS dislikes_count
 		FROM posts AS p
+		JOIN users u ON p.user_id = u.id
 		WHERE p.id = ?;
 	`
 
@@ -160,13 +163,14 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 	post := models.PostDetails{}
 
 	err := row.Scan(
-		&post.ID, 
-		&post.UserID, 
-		&post.Title, 
-		&post.Content, 
-		&post.IsDeleted, 
-		&post.CreatedAt, 
-		&post.UpdatedAt, 
+		&post.ID,
+		&post.UserID,
+		&post.Username,
+		&post.Title,
+		&post.Content,
+		&post.IsDeleted,
+		&post.CreatedAt,
+		&post.UpdatedAt,
 		&post.DeletedAt,
 		&post.LikeCount,
 		&post.DislikeCount,
@@ -196,7 +200,7 @@ func (r *PostRepository) getDetailedPostByID(ctx context.Context, id int64) (mod
 
 func (r *PostRepository) getCategoriesByPostID(ctx context.Context, postID int64) ([]models.Category, error) {
 	query := `
-		SELECT c.id, c.name 
+		SELECT c.id, c.name
 		FROM categories c
 		JOIN post_categories pc ON c.id = pc.category_id
 		WHERE pc.post_id = ?;
@@ -339,16 +343,16 @@ func buildPostOrderBy(sort models.SortOptions) (string, error) {
 
 	case "like_count":
 		field = `(
-			SELECT COUNT(*) 
-			FROM post_reactions pr 
+			SELECT COUNT(*)
+			FROM post_reactions pr
 			WHERE pr.post_id = p.id
 				AND pr.is_like = 1
 		)`
 
 	case "comment_count":
 		field = `(
-			SELECT COUNT(*) 
-			FROM comments c 
+			SELECT COUNT(*)
+			FROM comments c
 			WHERE c.post_id = p.id
 		)`
 
@@ -442,15 +446,15 @@ func buildCommentOrderBy(sort models.SortOptions) (string, error) {
 
 	case "like_count":
 		field = `(
-			SELECT COUNT(*) 
-			FROM comment_reactions cr 
-			WHERE cr.comment_id = c.id 
+			SELECT COUNT(*)
+			FROM comment_reactions cr
+			WHERE cr.comment_id = c.id
 				AND cr.is_like = 1
 		)`
 
 	case "comment_count":
 		field = `(
-			SELECT COUNT(*) 
+			SELECT COUNT(*)
 			FROM comments replies
 			WHERE replies.parent_comment_id = c.id
 		)`

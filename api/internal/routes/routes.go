@@ -10,6 +10,7 @@ type Handlers struct {
 	Comment *handlers.CommentHandler
 	Auth    *handlers.AuthHandler
 	Profile *handlers.ProfileHandler
+	Message *handlers.MessageHandler
 }
 
 func NewRouter(h Handlers) *http.ServeMux {
@@ -24,6 +25,10 @@ func NewRouter(h Handlers) *http.ServeMux {
 
 	mux.Handle("POST /api/me/avatar", csrfProtection.Handler(http.HandlerFunc(h.Profile.UploadAvatar)))
 	mux.HandleFunc("GET /avatars/{filename}", h.Profile.GetAvatar)
+
+	mux.HandleFunc("GET /api/messages", h.Message.GetMessages)
+	mux.HandleFunc("POST /api/messages", h.Message.SendMessage)
+	mux.HandleFunc("PATCH /api/messages/read", h.Message.MarkRead)
 
 	return mux
 }

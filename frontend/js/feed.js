@@ -337,15 +337,11 @@ async function fetchAndRenderFeed() {
     }
   } catch (e) {}
 
-  const fetchedIds = new Set(backendItems.map(p => p.id));
-  const validLocalPosts = localCreatedPosts.filter(lp => !fetchedIds.has(lp.id));
-
   let combined = [];
   if (currentOwnerFilter === "created") {
-    const allPotential = [...validLocalPosts, ...backendItems];
-    combined = allPotential.filter(p => isPostOwnedByCurrentUser(p));
+    combined = backendItems;
   } else {
-    combined = [...validLocalPosts, ...backendItems, ...SEED_POSTS.map(sp => ({ ...sp }))];
+    combined = [...backendItems, ...SEED_POSTS.map(sp => ({ ...sp }))];
   }
 
   const uniqueMap = new Map();
@@ -612,8 +608,8 @@ function renderFeedItems(allItems) {
 function renderPostCardHTML(post) {
   enrichPostObject(post);
 
-  const authorName = post.username || (currentUser && post.user_id === currentUser.id ? currentUser.username : `User #${post.user_id}`);
-  const authorAvatar = post.avatar_url || (memberDirectory[authorName]?.avatar) || (currentUser && post.user_id === currentUser.id ? currentUser.avatar : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80");
+  const authorName = post.username || memberDirectoryObjectLookup(post.user_id) || `User #${post.user_id || 1}`;
+  const authorAvatar = post.avatar_url || memberDirectory[authorName]?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80";
   const catIndex = post.category_ids?.[0] !== undefined ? post.category_ids[0] : 1;
   const categoryLabel = CATEGORIES[catIndex] || "Classic Literature";
   const commentsCount = post.comment_count || 0;

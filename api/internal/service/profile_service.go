@@ -5,14 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"forum/internal/models"
 	"forum/internal/repository"
 	"forum/internal/storage"
 	"image"
-	"sync"
-	"fmt"
 	"log"
 	"os"
+	"sync"
 )
 
 const (
@@ -22,16 +22,16 @@ const (
 )
 
 var (
-	ErrProfileNotFound = errors.New("profile not found")
-	ErrAvatarTooLarge  = errors.New("avatar must not exceed 2 MiB")
-	ErrAvatarInvalid   = errors.New("invalid image")
-	ErrAvatarFormat    = errors.New("avatar must be a JPEG or PNG image")
+	ErrProfileNotFound  = errors.New("profile not found")
+	ErrAvatarTooLarge   = errors.New("avatar must not exceed 2 MiB")
+	ErrAvatarInvalid    = errors.New("invalid image")
+	ErrAvatarFormat     = errors.New("avatar must be a JPEG or PNG image")
 	ErrAvatarDimensions = errors.New("avatar dimensions must not exceed 2048 by 2048 pixels")
-	ErrAvatarNotFound = errors.New("avatar not found")
+	ErrAvatarNotFound   = errors.New("avatar not found")
 )
 
 type ProfileService struct {
-	repo *repository.ProfileRepository
+	repo    *repository.ProfileRepository
 	avatars *storage.AvatarStorage
 
 	replaceMu sync.Mutex
@@ -55,7 +55,7 @@ func (s *ProfileService) GetProfileByUserID(ctx context.Context, userID int64) (
 	}
 
 	profile := &models.Profile{
-		ID: data.ID,
+		ID:       data.ID,
 		Username: data.Username,
 	}
 
@@ -77,7 +77,7 @@ func validateAvatar(data []byte) (image.Image, error) {
 	}
 
 	isPNG := bytes.HasPrefix(
-		data, 
+		data,
 		[]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'},
 	)
 	isJPEG := bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff})
@@ -111,7 +111,7 @@ func validateAvatar(data []byte) (image.Image, error) {
 	return img, nil
 }
 
-func (s *ProfileService) ReplaceAvatar  (ctx context.Context, userID int64, data []byte) (*models.AvatarResponse, error) {
+func (s *ProfileService) ReplaceAvatar(ctx context.Context, userID int64, data []byte) (*models.AvatarResponse, error) {
 	img, err := validateAvatar(data)
 	if err != nil {
 		return nil, err
@@ -152,7 +152,7 @@ func (s *ProfileService) ReplaceAvatar  (ctx context.Context, userID int64, data
 	}
 
 	if currentProfile.AvatarFilename != "" {
-		if err := s.avatars.Delete(currentProfile.Username); err != nil {
+		if err := s.avatars.Delete(currentProfile.AvatarFilename); err != nil {
 			log.Printf("remove previous avatar: %v", err)
 		}
 	}
@@ -164,7 +164,7 @@ func (s *ProfileService) ReplaceAvatar  (ctx context.Context, userID int64, data
 
 func (s *ProfileService) OpenAvatar(filename string) (*os.File, error) {
 	file, err := s.avatars.Open(filename)
-	
+
 	if err != nil {
 		if errors.Is(err, storage.ErrInvalidAvatarFilename) || errors.Is(err, os.ErrNotExist) {
 			return nil, ErrAvatarNotFound
@@ -174,4 +174,3 @@ func (s *ProfileService) OpenAvatar(filename string) (*os.File, error) {
 
 	return file, nil
 }
-

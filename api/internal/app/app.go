@@ -45,11 +45,18 @@ func New(cfg config.Config) (*App, error) {
 	authHandler := handlers.NewAuthHandler(authService)
 	profileHandler := handlers.NewProfileHandler(profileService, authService)
 
+	// new repo: messages
+
+	msgRepo := repository.NewMessageRepository(db)
+	msgService := service.NewMessageService(msgRepo)
+	msgHandler := handlers.NewMessageHandler(msgService, authService)
+
 	router := routes.NewRouter(routes.Handlers{
 		Post:    postHandler,
 		Comment: commentHandler,
 		Auth:    authHandler,
 		Profile: profileHandler,
+		Message: msgHandler,
 	})
 
 	return &App{

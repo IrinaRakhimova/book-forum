@@ -44,6 +44,17 @@ async function loadCommentsForPost(postId) {
   const targetBoxes = document.querySelectorAll(`[id="commentsBox-${postId}"], [id="commentsBox-${numericPostId}"]`);
   if (targetBoxes.length === 0) return;
 
+  try {
+      const persisted = JSON.parse(localStorage.getItem("ll_comments_store_v2") || "{}");
+      const persistedList = persisted[numericPostId] || persisted[postId];
+      if (Array.isArray(persistedList) && persistedList.length > 0) {
+        if (!Array.isArray(localCommentsStore[numericPostId]) || localCommentsStore[numericPostId].length === 0) {
+          localCommentsStore[numericPostId] = persistedList;
+          localCommentsStore[postId] = persistedList;
+        }
+      }
+    } catch (e) {}
+
   const parentPost =
     posts.find(p => Number(p.id) === numericPostId) ||
     (typeof localCreatedPosts !== "undefined" ? localCreatedPosts.find(p => Number(p.id) === numericPostId) : null) ||
@@ -707,4 +718,49 @@ async function handleNestedReply(event, postId, parentCommentId) {
   const postAuthorName = parentPost?.username || currentUser.username;
 
   renderSortedAndNestedComments(numericPostId, localCommentsStore[numericPostId], postAuthorAvatarUrl, postAuthorName);
+}
+
+async function fetchBackendMessages() {
+  try {
+    const res = await fetch("/api/messages");
+    if (res.ok) {
+      const msgs = await res.json();
+      privateMessagesStore = {};
+      msgs.forEach(m => {
+        // Determine who the conversational partner is (whichever is not current user)
+        const partner = m.from === currentUser.username ? m.to : m.from;
+        if (!privateMessagesStore[partner]) privateMessagesStore[partner] = [];
+        // Avoid duplicate pushes if already stored
+        if (!privateMessagesStore[partner].some(existing => existing.id === m.id)) {
+          privateMessagesStore[partner].push(m);
+        }
+      });
+      savePrivateMessagesStore();
+      renderDmModal();
+      renderHeader();
+    }
+  } catch (e) {}
+}
+
+async function handleSendPrivateMessage(event) {
+  event.preventDefault();
+  if (!currentUser) return;
+
+  const input = document.getElementById("dmMessageInput");
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = "";
+
+  // Send to backend SQLite
+  try {
+    const res = await fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: activeDmPartner, text: text })
+    });
+    if (res.ok) {
+      await fetchBackendMessages();
+    }
+  } catch (e) {}
 }

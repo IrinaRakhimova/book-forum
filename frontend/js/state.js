@@ -77,9 +77,11 @@ function savePrivateMessagesStore() {
 function getUnreadDmCount() {
   if (!currentUser) return 0;
   let count = 0;
+  const currentUN = currentUser.username.trim().toLowerCase();
   Object.values(privateMessagesStore).forEach(thread => {
     thread.forEach(msg => {
-      if (msg.from !== currentUser.username && msg.from !== "SELF" && !msg.read) {
+      const msgFrom = (msg.from || "").trim().toLowerCase();
+      if (msgFrom !== currentUN && msgFrom !== "self" && !msg.read) {
         count++;
       }
     });
@@ -121,7 +123,13 @@ function enrichPostObject(p) {
     p.is_edited = true;
   }
 
-  if (p.username && memberDirectory[p.username]) {
+  // Resolve author username & avatar with localStorage precedence
+  const authorUN = (p.username || "").trim().toLowerCase();
+  const cachedAvatar = authorUN ? localStorage.getItem(`ll_avatar_${authorUN}`) : null;
+
+  if (cachedAvatar) {
+    p.avatar_url = cachedAvatar;
+  } else if (p.username && memberDirectory[p.username]) {
     p.avatar_url = memberDirectory[p.username].avatar;
   } else if (currentUser && ((p.user_id === currentUser.id && p.id < 1000) || myCreatedPostIds.has(p.id) || p.username === currentUser.username)) {
     p.username = currentUser.username;
