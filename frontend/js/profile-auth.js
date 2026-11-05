@@ -1346,10 +1346,19 @@ async function handleLogout() {
     await fetch("/logout", { method: "POST" });
   } catch (e) {}
   currentUser = null;
-    localCreatedPosts = [];
+  myCreatedPostIds.clear();
+  currentOwnerFilter = "all";
+  localCreatedPosts = [];
+  localStorage.removeItem("ll_created_posts");
+
+  // Reload comments from localStorage instead of wiping them to {}
+  try {
+    localCommentsStore = JSON.parse(localStorage.getItem("ll_comments_store_v2") || "{}");
+  } catch (e) {
     localCommentsStore = {};
-    localStorage.removeItem("ll_created_posts");
-    showForumView();
+  }
+
+  showForumView();
 }
 
 function toggleDemoSession() {

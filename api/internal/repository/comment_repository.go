@@ -129,6 +129,7 @@ func (r *CommentRepository) GetByPostID(ctx context.Context, options models.Comm
 			c.updated_at,
 			c.deleted_at
 		FROM comments c
+		JOIN users u ON c.user_id = u.id
 		WHERE c.post_id = ?
 		ORDER BY ` + orderBy + `
 		LIMIT ? OFFSET ?;
@@ -196,6 +197,7 @@ func (r *CommentRepository) GetByID(ctx context.Context, id int64) (models.Comme
 			updated_at,
 			deleted_at
 		FROM comments
+		JOIN users u ON c.user_id = u.id
 		WHERE id = ?;
 	`
 

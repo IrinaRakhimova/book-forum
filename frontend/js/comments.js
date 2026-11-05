@@ -44,6 +44,17 @@ async function loadCommentsForPost(postId) {
   const targetBoxes = document.querySelectorAll(`[id="commentsBox-${postId}"], [id="commentsBox-${numericPostId}"]`);
   if (targetBoxes.length === 0) return;
 
+  try {
+      const persisted = JSON.parse(localStorage.getItem("ll_comments_store_v2") || "{}");
+      const persistedList = persisted[numericPostId] || persisted[postId];
+      if (Array.isArray(persistedList) && persistedList.length > 0) {
+        if (!Array.isArray(localCommentsStore[numericPostId]) || localCommentsStore[numericPostId].length === 0) {
+          localCommentsStore[numericPostId] = persistedList;
+          localCommentsStore[postId] = persistedList;
+        }
+      }
+    } catch (e) {}
+
   const parentPost =
     posts.find(p => Number(p.id) === numericPostId) ||
     (typeof localCreatedPosts !== "undefined" ? localCreatedPosts.find(p => Number(p.id) === numericPostId) : null) ||
